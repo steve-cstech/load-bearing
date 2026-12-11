@@ -168,9 +168,9 @@ export class DesignBoard {
     this.handlers?.announce('Put back in the tray.');
   }
 
-  /** Focus on the first part in the tray, for a keyboard player starting a wave. */
-  focusPart(): void {
-    this.tray?.querySelector('button')?.focus();
+  /** Focus on the first part in the tray: for a keyboard player starting a wave, or after a part leaves the tray. */
+  focusPart(preventScroll = false): void {
+    this.tray?.querySelector('button')?.focus({ preventScroll });
   }
 
   destroy(): void {
@@ -198,16 +198,18 @@ export class DesignBoard {
     if (byKeyboard) this.zones[0].focus();
   }
 
-  /** Places the picked-up part. From the keyboard, focus goes back to the tray: the same part if it bounced. */
+  /**
+   * Places the picked-up part. Focus goes back to the tray, before the zones are disabled under it: to the same part
+   * if it bounced, else the first part. A tap or click doesn't scroll the page to it.
+   */
   private placeHeld(zone: Lane, byKeyboard: boolean): void {
     const uid = this.held;
     if (uid === null || !this.handlers) return;
     const part = this.trayParts.get(uid);
-    // Move focus before the zones are disabled under it.
-    if (byKeyboard) part?.focus();
+    part?.focus({ preventScroll: !byKeyboard });
     this.setHeld(null);
     this.handlers.place(uid, zone);
-    if (byKeyboard && !part?.isConnected) this.focusPart();
+    if (!part?.isConnected) this.focusPart(!byKeyboard);
   }
 
   private zoneKeydown(e: KeyboardEvent, index: number): void {
@@ -231,6 +233,8 @@ export class DesignBoard {
       this.dragged = false;
       if (!e.isPrimary || e.button !== 0) return;
       this.press = { uid: tile.uid, pointer: e.pointerId, x: e.clientX, y: e.clientY };
+      // Captured from the start, so a fast flick off the part's edge still becomes a drag, and the release is heard.
+      part.setPointerCapture(e.pointerId);
     });
     part.addEventListener('pointermove', (e) => {
       const p = this.press;
@@ -264,7 +268,6 @@ export class DesignBoard {
 
   private startDrag(part: HTMLElement, p: { uid: number; pointer: number; x: number; y: number }): void {
     if (this.held !== null) this.setHeld(null);
-    part.setPointerCapture(p.pointer);
     const r = part.getBoundingClientRect();
     const copy = part.cloneNode(true) as HTMLElement;
     copy.className = 'part drag-copy';
@@ -291,6 +294,8 @@ export class DesignBoard {
   private endDrag(zone: Lane | null): void {
     const d = this.drag!;
     this.drag = null;
+    // The press ends with the drag, so moving the still-held pointer can't start another.
+    this.press = null;
     this.dragged = true;
     d.copy.remove();
     d.part.classList.remove('dragging');
@@ -298,7 +303,11 @@ export class DesignBoard {
     for (const z of this.zones) z.classList.remove('over');
     this.el.classList.toggle('holding', this.held !== null);
     const end = dragEnd(zone);
-    if (end.type === 'place') this.handlers?.place(d.uid, end.zone);
+    if (end.type !== 'place') return;
+    const hadFocus = document.activeElement === d.part;
+    this.handlers?.place(d.uid, end.zone);
+    // As after a tap: focus stays in the tray rather than dropping to the page.
+    if (hadFocus && !d.part.isConnected) this.focusPart(true);
   }
 
   private drawSoon(): void {
