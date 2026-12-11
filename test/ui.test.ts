@@ -3,7 +3,7 @@ import { content } from '../src/content';
 import type { Decision } from '../src/engine/engine';
 import { dailySeed } from '../src/engine/rng';
 import type { Tile } from '../src/engine/types';
-import { keyAction, swipeAction } from '../src/ui/input';
+import { keyAction, ownsKey, swipeAction } from '../src/ui/input';
 import { dailyRound, roundFromParams } from '../src/ui/round';
 import { shareOrCopy } from '../src/ui/share';
 import { nextStreak, recordResult, type Store } from '../src/ui/storage';
@@ -180,6 +180,23 @@ describe('input', () => {
     expect(swipeAction(-8, -45)).toBe('bin');
     expect(swipeAction(5, 30)).toBeNull();
     expect(swipeAction(80, 50)).toBeNull();
+  });
+
+  it('leaves Space and Enter to a focused button, link or summary, and every key to a form field', () => {
+    expect(ownsKey('BUTTON', ' ')).toBe(true);
+    expect(ownsKey('BUTTON', 'Enter')).toBe(true);
+    expect(ownsKey('A', 'Enter')).toBe(true);
+    expect(ownsKey('SUMMARY', ' ')).toBe(true);
+    expect(ownsKey('SELECT', 'ArrowDown')).toBe(true);
+    expect(ownsKey('INPUT', 'a')).toBe(true);
+    expect(ownsKey('TEXTAREA', ' ')).toBe(true);
+  });
+
+  it('keeps the game keys for a focused button, and every key elsewhere', () => {
+    expect(ownsKey('BUTTON', 'ArrowLeft')).toBe(false);
+    expect(ownsKey('BUTTON', 'p')).toBe(false);
+    expect(ownsKey('BODY', ' ')).toBe(false);
+    expect(ownsKey('DIV', 'Enter')).toBe(false);
   });
 });
 

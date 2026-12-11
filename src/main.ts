@@ -8,7 +8,7 @@ import { LANES, type Lane, type Mode } from './engine/types';
 import { Board } from './ui/board';
 import { h } from './ui/dom';
 import { icon } from './ui/icons';
-import { keyAction } from './ui/input';
+import { keyAction, ownsKey } from './ui/input';
 import { dailyRound, roundFromParams, type RoundSetup } from './ui/round';
 import { debrief, designPanel, gallery, hud, interviewerCard, pauseCard, startScreen } from './ui/screens';
 import { shareOrCopy } from './ui/share';
@@ -234,7 +234,7 @@ function play(setup: RoundSetup): void {
   }
 
   function onKey(e: KeyboardEvent): void {
-    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLElement && ownsKey(e.target.tagName, e.key)) return;
     if (state.phase === 'between' && !ended) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
