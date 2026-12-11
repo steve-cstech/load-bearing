@@ -16,7 +16,8 @@
   --bad: #b3261e;
   --debt: #8b8f96;
   --focus: #2f6fde;
-  --row: 56px;
+  /* Rows and tile type follow the reader's text size up to 150%; past that, names would no longer fit a lane. */
+  --row: min(3.5rem, 84px);
   --radius: 6px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.45;
@@ -280,7 +281,7 @@ label.check {
 
 .icon-button {
   margin-left: auto;
-  min-height: 36px;
+  min-width: 44px;
   padding: 6px 10px;
 }
 
@@ -403,12 +404,12 @@ label.check {
 
 .tile .big {
   font-weight: 650;
-  font-size: 14px;
+  font-size: min(0.875rem, 21px);
   line-height: 1.1;
 }
 
 .tile .small {
-  font-size: 11px;
+  font-size: min(0.6875rem, 16.5px);
   line-height: 1.15;
   color: var(--muted);
   white-space: nowrap;
@@ -700,7 +701,7 @@ label.check {
   main {
     padding: 0 8px 16px;
   }
-  /* Lanes are (100vw - 19px) / 4 wide here; type scales with them so names fit down to 360 px screens. */
+  /* Lanes are (100vw - 19px) / 4 wide here, too narrow for type to grow: it scales with the lanes so names fit down to 340 px screens. */
   .slot,
   .gallery-slot {
     padding: 1px;
@@ -715,10 +716,10 @@ label.check {
     border-left-width: 3px;
   }
   .tile .big {
-    font-size: min(12px, 3vw);
+    font-size: min(0.75rem, 3vw);
   }
   .tile .small {
-    font-size: min(10px, 2.5vw);
+    font-size: min(0.625rem, 2.5vw);
   }
   .tile .mark {
     display: none;
