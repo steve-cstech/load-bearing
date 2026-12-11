@@ -4,11 +4,11 @@ import { formatPoints, waveGrades, type Grade } from '../engine/scoring';
 import { isNeedMet } from '../engine/tray';
 import { CLOUDS, LANES, type Mode } from '../engine/types';
 import { visibleArrows } from './arrows';
-import { partEl } from './board';
+import { DesignBoard, partEl } from './board';
 import { h } from './dom';
 import { icon } from './icons';
 import type { RoundSetup } from './round';
-import { CLOUD_LABEL, MODE_NAME, ZONE_LABEL, conceptName, feedback, resultHeadline, rightAnswer, tileFace } from './text';
+import { CLOUD_LABEL, MODE_NAME, ZONE_LABEL, conceptName, decisionLine, feedback, resultHeadline, tileFace } from './text';
 
 const MODES: Mode[] = ['aws', 'azure', 'gcp', 'any'];
 const GRADE_MARK: Record<Grade, string> = { clean: '🟩', some: '🟨', heavy: '🟥', boom: '💥', none: '⬜' };
@@ -42,7 +42,7 @@ export function startScreen(o: StartOptions): HTMLElement {
     h(
       'p',
       { class: 'lede' },
-      'Practise system design interviews by building the architecture. Each wave the interviewer raises the stakes and hands you a tray of parts: put the ones the design needs in the right zone, and leave the rest.',
+      'Practise system design interviews by building the architecture. Each wave, the interviewer raises the stakes: drag the parts the design needs into place, and leave the rest in the tray.',
     ),
     h('h2', { id: 'cloud-heading' }, 'Pick a cloud'),
     h(
@@ -73,7 +73,7 @@ export function startScreen(o: StartOptions): HTMLElement {
         { class: 'panel' },
         h('h2', {}, 'Practice'),
         h('p', {}, h('label', { for: 'scenario' }, 'Scenario '), select),
-        h('p', {}, h('label', { class: 'check' }, untimed, ' No timer: take as long as you like on each wave')),
+        h('p', {}, h('label', { class: 'check' }, untimed, ' No timer')),
         h('button', { onclick: () => o.onPractice(select.value, !untimed.checked) }, 'Start practice'),
       ),
     ),
@@ -89,13 +89,12 @@ function howToPlay(): HTMLElement {
     h(
       'ul',
       {},
-      h('li', {}, 'Users on the left, then four zones: Edge (traffic in), Services (your code), Data (storage) and Async (messages and events).'),
-      h('li', {}, 'Put each part this wave needs in its zone. The wave clears when the last one is in, and arrows show how the parts connect.'),
-      h('li', {}, 'Leave the rest in the tray: overkill, the wrong tool, another cloud’s service, or a second copy.'),
-      h('li', {}, 'A part in the wrong place goes back to the tray and counts as a mistake. A wave with none earns a bonus.'),
-      h('li', {}, 'Each wave has a minute. If time runs out, the round ends.'),
-      h('li', {}, 'Mouse or touch: drag a part into a zone, or tap a part and then a zone.'),
-      h('li', {}, 'Keys: Tab to a part, Enter or Space to pick it up, arrow keys to choose a zone, Enter to place it, Esc to put it back, P to pause.'),
+      h('li', {}, 'Four zones: Edge, Services, Data and Async.'),
+      h('li', {}, 'Drag a part into its zone, or tap it then tap a zone, or use Tab, Enter and the arrow keys.'),
+      h('li', {}, 'A wrong part bounces back and counts as a mistake.'),
+      h('li', {}, 'A wave clears when every part it needs is in, and the arrows show how they connect.'),
+      h('li', {}, 'Timed waves give you 60 seconds.'),
+      h('li', {}, 'P or Esc pauses.'),
     ),
   );
 }
@@ -237,6 +236,13 @@ export function debrief(o: DebriefOptions): HTMLElement {
   const grades = waveGrades(o.state.waves, o.scenario.waves.length);
   const status = h('span', { class: 'share-status', role: 'status' });
   const placed = o.state.placed;
+  // The final diagram, read-only: no tray and nothing to focus. Its observer goes when the player leaves the debrief.
+  const board = new DesignBoard(o.content, o.scenario, o.setup.mode, null);
+  board.render(o.state);
+  const leave = (go: () => void) => () => {
+    board.destroy();
+    go();
+  };
 
   const decisions = o.scenario.waves.map((w, wi) => {
     const rows = o.state.log.filter((d) => d.wave === wi);
@@ -250,13 +256,12 @@ export function debrief(o: DebriefOptions): HTMLElement {
         {},
         ...rows.map((d) => {
           const face = tileFace(d.tile, o.setup.mode, o.content);
-          const did = d.zone === null ? 'Left in the tray' : `Placed in ${ZONE_LABEL[d.zone]}`;
           return h(
             'li',
             { class: d.correct ? 'right' : 'wrong' },
-            icon(d.correct ? 'check' : 'debt', `icon mark ${d.correct ? 'ok' : 'bad'}`),
+            icon(d.correct ? 'check' : 'cross', `icon mark ${d.correct ? 'ok' : 'bad'}`),
             h('span', { class: 'what' }, face.small === null ? face.big : `${face.big} · ${face.small}`),
-            h('span', { class: 'did' }, `${did}. ${d.correct ? 'Right' : `Right answer: ${rightAnswer(d, o.content)}`}.`),
+            h('span', { class: 'did' }, decisionLine(d, o.content)),
             h('span', { class: 'why' }, feedback(d, ctx)),
           );
         }),
@@ -295,11 +300,13 @@ export function debrief(o: DebriefOptions): HTMLElement {
         'Share result',
       ),
       status,
-      h('button', { onclick: o.onAgain }, o.setup.kind === 'daily' ? 'Practise this scenario' : 'Play again'),
-      h('button', { onclick: o.onHome }, 'Change cloud or scenario'),
+      h('button', { onclick: leave(o.onAgain) }, o.setup.kind === 'daily' ? 'Practise this scenario' : 'Play again'),
+      h('button', { onclick: leave(o.onHome) }, 'Change cloud or scenario'),
     ),
     h('pre', { class: 'share-text' }, o.shareText),
     h('h2', {}, 'Your final design'),
+    board.el,
+    h('p', {}, 'Each part in it, with links to the docs:'),
     h(
       'div',
       { class: 'final-design' },

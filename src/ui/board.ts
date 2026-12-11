@@ -156,8 +156,11 @@ export class DesignBoard {
     el.classList.add('bounce');
   }
 
-  /** Puts a picked-up or dragged part back in the tray, with focus on it. */
-  cancel(): void {
+  /**
+   * Puts a picked-up or dragged part back in the tray, with focus on it. Silent when the round pauses or ends, which
+   * announce themselves.
+   */
+  cancel({ silent = false }: { silent?: boolean } = {}): void {
     if (this.drag) {
       this.endDrag(null);
       return;
@@ -165,7 +168,7 @@ export class DesignBoard {
     if (this.held === null) return;
     this.trayParts.get(this.held)?.focus();
     this.setHeld(null);
-    this.handlers?.announce('Put back in the tray.');
+    if (!silent) this.handlers?.announce('Put back in the tray.');
   }
 
   /** Focus on the first part in the tray: for a keyboard player starting a wave, or after a part leaves the tray. */
