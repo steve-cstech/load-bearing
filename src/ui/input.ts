@@ -24,6 +24,15 @@ export function keyAction(key: string): Action | 'pause' | null {
   }
 }
 
+const FIELDS = new Set(['SELECT', 'INPUT', 'TEXTAREA']);
+const CONTROLS = new Set(['BUTTON', 'A', 'SUMMARY']);
+
+/** True when the focused element should handle this key itself: every key in a form field, Space and Enter on a control. */
+export function ownsKey(tagName: string, key: string): boolean {
+  if (FIELDS.has(tagName)) return true;
+  return CONTROLS.has(tagName) && (key === ' ' || key === 'Enter');
+}
+
 const SWIPE_MIN_PX = 40;
 
 /** A mostly vertical swipe of 40 px or more: down drops, up bins. */
