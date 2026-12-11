@@ -66,7 +66,8 @@ Where a cloud has no managed service, as with an ID generator, the game says so 
 - **The arrows are data too.** Each scenario lists its arrows as `edges`, from one needed part (or `users`) to
   another. An arrow is drawn once both ends are on the board, and `unless` hides a shortcut once the part in the
   middle arrives: the arrow from Users to the load balancer goes once a CDN sits in front. The layout is a pure
-  module, measured from each box and redrawn on resize.
+  module: from each box's measured position it routes every arrow across and down through the gaps, around every
+  other box, so a line only ever touches the two boxes it joins. It redraws on resize.
 - **The content is data, checked before it ships.** Concepts, cloud mappings, scenarios and their arrows are JSON,
   validated with zod by the build and again by the tests, so the page itself needn't load zod.
 - **The content tests play the game.** They check every reference, the part text limits, shared names,

@@ -4,6 +4,7 @@ import { assembleContent, toCatalogue, toEngineScenario, USERS, wrapLines, type 
 import { parseContent } from '../src/content/schema';
 import { classify, newGame, step, type Action, type GameState } from '../src/engine/game';
 import { CLOUDS, LANES, type Cloud, type Mode } from '../src/engine/types';
+import { visibleArrows } from '../src/ui/arrows';
 
 const MODES: Mode[] = ['aws', 'azure', 'gcp', 'any'];
 
@@ -213,6 +214,31 @@ describe('the shipped content', () => {
       const ends = new Set(s.edges.flatMap((e) => [e.from, e.to]));
       expect(ends.has(USERS), s.id).toBe(true);
       for (const w of s.waves) for (const n of w.needs) expect(ends.has(n.concept), `${s.id}: ${n.concept}`).toBe(true);
+    }
+  });
+
+  it('draws each final design as one connected diagram from Users, with an arrow to or from every part', () => {
+    for (const s of content.scenarios) {
+      const placed = s.waves.flatMap((w) => w.needs.map((n) => n.concept));
+      const arrows = visibleArrows(s, placed);
+      const linked = new Map<string, string[]>([USERS, ...placed].map((id) => [id, []]));
+      for (const a of arrows) {
+        linked.get(a.from)!.push(a.to);
+        linked.get(a.to)!.push(a.from);
+      }
+      for (const id of placed) expect(linked.get(id)!.length, `${s.id}: ${id} has no arrow`).toBeGreaterThan(0);
+      // Following arrows either way from Users reaches every part.
+      const reached = new Set([USERS]);
+      const todo = [USERS];
+      while (todo.length > 0) {
+        for (const next of linked.get(todo.pop()!)!) {
+          if (!reached.has(next)) {
+            reached.add(next);
+            todo.push(next);
+          }
+        }
+      }
+      expect([...reached].sort(), s.id).toEqual([USERS, ...placed].sort());
     }
   });
 
