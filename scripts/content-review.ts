@@ -4,9 +4,13 @@
  * docs/superpowers/ (git-ignored), since it is a working document, not part of the repo.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { content } from '../src/content';
-import type { Concept } from '../src/content/schema';
+import { rawContent } from '../src/content';
+import { parseContent } from '../src/content/schema';
+import type { Concept } from '../src/content/model';
 import { CLOUDS, type Cloud } from '../src/engine/types';
+
+/** Validated here too, so a script run straight after an edit reports a broken file clearly. */
+const content = parseContent(rawContent);
 
 const OUT = 'docs/superpowers/content-review.md';
 const CLOUD_LABEL: Record<Cloud, string> = { aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud' };

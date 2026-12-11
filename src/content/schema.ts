@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { CLOUDS, LANES, type Catalogue, type Cloud, type Scenario } from '../engine/types';
+import { LANES } from '../engine/types';
+import type { CloudEntry, Concept, Content, Joke, Mapping, NeedContent, RawContent, ScenarioContent, WaveContent } from './model';
+
+/** Validation for the content files, run by the tests and scripts in Node. The game itself uses model.ts and never loads zod. */
 
 const text = z.string().trim().min(1);
 
@@ -56,24 +59,20 @@ const scenarioSchema = z
   .object({ id: text, title: text, brief: text, waves: z.array(waveSchema).min(1), askNext: z.array(text).min(1) })
   .strict();
 
-export type Mapping = z.infer<typeof mappingSchema>;
-export type CloudEntry = Mapping | z.infer<typeof noneSchema>;
-export type Concept = z.infer<typeof conceptSchema>;
-export type Joke = z.infer<typeof jokeSchema>;
-export type NeedContent = z.infer<typeof needSchema>;
-export type WaveContent = z.infer<typeof waveSchema>;
-export type ScenarioContent = z.infer<typeof scenarioSchema>;
+/** True when two types are the same both ways. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
 
-export interface RawContent {
-  concepts: unknown;
-  scenarios: unknown[];
-}
-
-export interface Content {
-  concepts: ReadonlyMap<string, Concept>;
-  jokes: readonly Joke[];
-  scenarios: readonly ScenarioContent[];
-}
+/** Fails the type check if a schema and its interface in model.ts drift apart. */
+export type SchemasMatchModel = [
+  Assert<Same<z.infer<typeof mappingSchema>, Mapping>>,
+  Assert<Same<z.infer<typeof mappingSchema> | z.infer<typeof noneSchema>, CloudEntry>>,
+  Assert<Same<z.infer<typeof conceptSchema>, Concept>>,
+  Assert<Same<z.infer<typeof jokeSchema>, Joke>>,
+  Assert<Same<z.infer<typeof needSchema>, NeedContent>>,
+  Assert<Same<z.infer<typeof waveSchema>, WaveContent>>,
+  Assert<Same<z.infer<typeof scenarioSchema>, ScenarioContent>>,
+];
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, where: string): T {
   const result = schema.safeParse(value);
@@ -101,39 +100,4 @@ export function parseContent(raw: RawContent): Content {
   }
   if (problems.length > 0) throw new Error(`Content problems:\n${problems.join('\n')}`);
   return { concepts, jokes: file.jokes, scenarios };
-}
-
-/** The engine's view of the content: lanes and short names, with null where a cloud has no service. */
-export function toCatalogue(content: Content): Catalogue {
-  const names = (c: Concept) =>
-    Object.fromEntries(CLOUDS.map((cloud) => [cloud, 'none' in c.clouds[cloud] ? null : (c.clouds[cloud] as Mapping).short])) as Record<Cloud, string | null>;
-  const nothing: Record<Cloud, null> = { aws: null, azure: null, gcp: null };
-  return {
-    concepts: Object.fromEntries([
-      ...[...content.concepts.values()].map((c) => [c.id, { lane: c.lane, names: names(c) }]),
-      ...content.jokes.map((j) => [j.id, { lane: j.lane, names: { ...nothing } }]),
-    ]),
-    jokes: content.jokes.map((j) => j.id),
-  };
-}
-
-export function toEngineScenario(s: ScenarioContent): Scenario {
-  return {
-    id: s.id,
-    waves: s.waves.map((w) => ({
-      needs: w.needs.map((n) => ({ concept: n.concept, alsoAccepted: n.alsoAccepted.map((a) => a.concept) })),
-      decoys: w.decoys.map((d) => d.concept),
-    })),
-  };
-}
-
-/** Greedy word wrap at `width` characters, as a tile would wrap a name. A word longer than `width` gets a line of its own. */
-export function wrapLines(textToWrap: string, width: number): string[] {
-  const lines: string[] = [];
-  for (const word of textToWrap.split(/\s+/)) {
-    const last = lines.at(-1);
-    if (last !== undefined && last.length + 1 + word.length <= width) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  }
-  return lines;
 }

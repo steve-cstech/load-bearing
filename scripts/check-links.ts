@@ -5,8 +5,12 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { content } from '../src/content';
+import { rawContent } from '../src/content';
+import { parseContent } from '../src/content/schema';
 import { CLOUDS, type Cloud } from '../src/engine/types';
+
+/** Validated here too, so a script run straight after an edit reports a broken file clearly. */
+const content = parseContent(rawContent);
 
 export type Verdict = 'ok' | 'redirected' | 'blocked' | 'failed';
 

@@ -10,10 +10,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, statSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright';
 import { build, preview } from 'vite';
-import { content } from '../src/content';
-import { toCatalogue, toEngineScenario } from '../src/content/schema';
+import { rawContent } from '../src/content';
+import { parseContent } from '../src/content/schema';
+import { toCatalogue, toEngineScenario } from '../src/content/model';
 import { classify, newRound, step, type Action, type GameState } from '../src/engine/engine';
 import { LANES } from '../src/engine/types';
+
+/** Validated here too, so a script run straight after an edit reports a broken file clearly. */
+const content = parseContent(rawContent);
 
 const SCENARIO = 'url-shortener';
 const MODE = 'aws';
