@@ -7,7 +7,7 @@ import { dragEnd, isDrag, ownsKey, roundKey, zoneAt, zoneKey } from '../src/ui/i
 import { dailyRound, roundFromParams } from '../src/ui/round';
 import { shareOrCopy } from '../src/ui/share';
 import { nextStreak, recordResult, type Store } from '../src/ui/storage';
-import { decisionLine, feedback, placedText, resultHeadline, rightAnswer, tileFace } from '../src/ui/text';
+import { arrowLines, decisionLine, feedback, placedText, resultHeadline, rightAnswer, tileFace } from '../src/ui/text';
 
 const shortener = content.scenarios.find((s) => s.id === 'url-shortener')!;
 const ctx = (mode: 'aws' | 'azure' | 'gcp' | 'any' = 'aws') => ({ content, scenario: shortener, mode });
@@ -92,6 +92,13 @@ describe('placedText, rightAnswer and resultHeadline', () => {
     expect(decisionLine(d(t('key-value-db'), 'needed', 'data', true), content)).toBe('Placed in Data. Right.');
     expect(decisionLine(d(t('key-value-db'), 'needed', 'edge', false), content)).toBe('Placed in Edge. Right answer: Data zone.');
     expect(decisionLine(d(t('kubernetes'), 'decoy', null, true), content)).toBe('Left in the tray. Right.');
+  });
+
+  it('arrowLines names each end as its box does, from Users outwards: the cloud’s short name, or the concept where there is none', () => {
+    const at = (concept: string, zone: Decision['zone'] & string, from: Tile['from'] = 'aws') => ({ tile: t(concept, from), zone, wave: 0 });
+    expect(arrowLines(content, shortener, 'aws', [at('load-balancer', 'edge'), at('app-service', 'services')])).toEqual(['Users → ELB', 'ELB → ECS']);
+    expect(arrowLines(content, shortener, 'any', [at('load-balancer', 'edge', null)])).toEqual(['Users → load balancer']);
+    expect(arrowLines(content, shortener, 'aws', [])).toEqual([]);
   });
 
   it('words each ending', () => {
