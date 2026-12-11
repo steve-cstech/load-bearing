@@ -1,0 +1,105 @@
+import type { Content, ScenarioContent } from '../content/schema';
+import type { Decision, Result } from '../engine/engine';
+import type { Cloud, Lane, Mode, Tile } from '../engine/types';
+
+export const LANE_LABEL: Record<Lane, string> = { edge: 'Edge', services: 'Services', data: 'Data', async: 'Async' };
+export const CLOUD_LABEL: Record<Cloud, string> = { aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud' };
+export const MODE_NAME: Record<Mode, string> = { ...CLOUD_LABEL, any: 'Any cloud' };
+
+export interface TextContext {
+  content: Content;
+  scenario: ScenarioContent;
+  mode: Mode;
+}
+
+function conceptOf(content: Content, id: string) {
+  return content.concepts.get(id) ?? content.jokes.find((j) => j.id === id);
+}
+
+/** The concept's full name, e.g. "Key-value database". */
+export function conceptName(content: Content, id: string): string {
+  return conceptOf(content, id)?.name ?? id;
+}
+
+/** The tile's cloud short name, or null where it shows the concept only. */
+export function shortName(content: Content, tile: Tile): string | null {
+  const c = content.concepts.get(tile.concept);
+  if (!c || tile.from === null) return null;
+  const m = c.clouds[tile.from];
+  return 'none' in m ? null : m.short;
+}
+
+/** What a tile shows: the cloud's short name large and the concept small, or the concept alone. */
+export function tileFace(tile: Tile, _mode: Mode, content: Content): { big: string; small: string | null } {
+  const label = conceptOf(content, tile.concept)?.tile ?? tile.concept;
+  const name = shortName(content, tile);
+  return name === null ? { big: label, small: null } : { big: name, small: label };
+}
+
+export function laneOf(content: Content, id: string): Lane {
+  return (conceptOf(content, id)?.lane ?? 'services') as Lane;
+}
+
+function needReason(ctx: TextContext, wave: number, concept: string): string {
+  for (const n of ctx.scenario.waves[wave]?.needs ?? []) {
+    if (n.concept === concept) return n.reason;
+    const alt = n.alsoAccepted.find((a) => a.concept === concept);
+    if (alt) return alt.reason;
+  }
+  return '';
+}
+
+function decoyReason(ctx: TextContext, wave: number, concept: string): string {
+  const own = ctx.scenario.waves[wave]?.decoys.find((x) => x.concept === concept);
+  if (own) return own.reason;
+  for (const w of ctx.scenario.waves) {
+    const any = w.decoys.find((x) => x.concept === concept);
+    if (any) return any.reason;
+  }
+  return ctx.content.jokes.find((j) => j.id === concept)?.reason ?? 'Not part of this design.';
+}
+
+function neededIn(ctx: TextContext, concept: string): { n: number; label: string } | null {
+  const i = ctx.scenario.waves.findIndex((w) => w.needs.some((n) => n.concept === concept));
+  return i < 0 ? null : { n: i + 1, label: ctx.scenario.waves[i].label };
+}
+
+/** One line on what a decision was worth and why, for the live feedback and the debrief. */
+export function feedback(d: Decision, ctx: TextContext): string {
+  const name = conceptName(ctx.content, d.tile.concept);
+  const binned = d.lane === null;
+  switch (d.outcome) {
+    case 'needed': {
+      const reason = needReason(ctx, d.wave, d.tile.concept);
+      if (d.correct) return `${name}: ${reason}`;
+      if (binned) return `${name} was needed now: ${reason} It will come back.`;
+      return `Right piece, wrong lane: ${name} belongs in ${LANE_LABEL[laneOf(ctx.content, d.tile.concept)]}. It will come back.`;
+    }
+    case 'premature': {
+      const when = neededIn(ctx, d.tile.concept);
+      const at = when ? `wave ${when.n} (${when.label})` : 'a later wave';
+      return binned ? `Good call: ${name} isn’t needed until ${at}.` : `Premature: not at this scale yet. ${name} is needed in ${at}.`;
+    }
+    case 'decoy': {
+      const reason = decoyReason(ctx, d.wave, d.tile.concept);
+      return binned ? `Good call. ${reason}` : reason;
+    }
+    case 'wrong-cloud': {
+      const which = d.tile.from === null ? 'another cloud' : `${CLOUD_LABEL[d.tile.from]}’s`;
+      const line = `${shortName(ctx.content, d.tile) ?? name} is ${which}. This is an ${MODE_NAME[ctx.mode]} round.`;
+      return binned ? `Good call: ${line}` : line;
+    }
+    case 'already':
+      return binned ? 'Good call: you already have one.' : 'You already have one.';
+  }
+}
+
+export function rightAnswer(d: Decision, content: Content): string {
+  return d.outcome === 'needed' ? `${LANE_LABEL[laneOf(content, d.tile.concept)]} lane` : 'Bin';
+}
+
+export function resultHeadline(result: Result, lane: Lane | null): string {
+  if (result === 'offer') return 'Offer made';
+  if (result === 'outage') return `Outage in ${lane ? LANE_LABEL[lane] : 'a lane'}`;
+  return 'Missed the deadline';
+}

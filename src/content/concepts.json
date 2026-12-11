@@ -77,7 +77,7 @@
       "name": "Fan-out workers",
       "tile": "fan-out workers",
       "lane": "services",
-      "description": "Background workers that copy each new post into every follower's stored feed.",
+      "description": "Background workers that copy each new post into every follower’s stored feed.",
       "clouds": {
         "aws": { "name": "AWS Lambda", "short": "Lambda", "docs": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html", "checked": "2026-12-11" },
         "azure": { "name": "Azure Functions", "short": "Functions", "docs": "https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview", "checked": "2026-12-11" },
@@ -89,7 +89,7 @@
       "name": "Hybrid fan-out",
       "tile": "hybrid fan-out",
       "lane": "services",
-      "description": "Push new posts into most followers' feeds, but pull a celebrity's posts in when a feed is read.",
+      "description": "Push new posts into most followers’ feeds, but pull a celebrity’s posts in when a feed is read.",
       "clouds": {
         "aws": { "none": "A design choice, not a product: you build it into your feed service." },
         "azure": { "none": "A design choice, not a product: you build it into your feed service." },
@@ -224,8 +224,8 @@
       "description": "An inverted index that finds documents by the words in them, ranked by relevance.",
       "clouds": {
         "aws": { "name": "Amazon OpenSearch Service", "short": "OpenSearch", "docs": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html", "checked": "2026-12-11" },
-        "azure": { "name": "Azure AI Search", "short": "AI Search", "docs": "https://learn.microsoft.com/en-us/azure/search/search-what-is-azure-search", "checked": "2026-12-11", "note": "Microsoft's docs now title it Foundry IQ (Azure AI Search)." },
-        "gcp": { "name": "Agent Search", "short": "Agent Search", "docs": "https://docs.cloud.google.com/generative-ai-app-builder/docs", "checked": "2026-12-11", "note": "Formerly Vertex AI Search. Google's nearest managed search; many teams run Elasticsearch on GKE instead." }
+        "azure": { "name": "Azure AI Search", "short": "AI Search", "docs": "https://learn.microsoft.com/en-us/azure/search/search-what-is-azure-search", "checked": "2026-12-11", "note": "Microsoft’s docs now title it Foundry IQ (Azure AI Search)." },
+        "gcp": { "name": "Agent Search", "short": "Agent Search", "docs": "https://docs.cloud.google.com/generative-ai-app-builder/docs", "checked": "2026-12-11", "note": "Formerly Vertex AI Search. Google’s nearest managed search; many teams run Elasticsearch on GKE instead." }
       }
     },
     {
@@ -269,7 +269,7 @@
       "name": "Pub/sub",
       "tile": "pub/sub",
       "lane": "async",
-      "description": "Delivers each message to every subscriber, such as every server holding a group member's connection.",
+      "description": "Delivers each message to every subscriber, such as every server holding a group member’s connection.",
       "clouds": {
         "aws": { "name": "Amazon Simple Notification Service", "short": "SNS", "docs": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html", "checked": "2026-12-11" },
         "azure": { "name": "Azure Event Grid", "short": "Event Grid", "docs": "https://learn.microsoft.com/en-us/azure/event-grid/overview", "checked": "2026-12-11", "note": "Service Bus topics also fit; Event Grid is the lighter pub/sub." },
@@ -281,16 +281,16 @@
       "name": "Push notifications",
       "tile": "mobile push",
       "lane": "async",
-      "description": "Wakes a phone with a notification through Apple's and Google's push services when the app is closed.",
+      "description": "Wakes a phone with a notification through Apple’s and Google’s push services when the app is closed.",
       "clouds": {
         "aws": { "name": "Amazon SNS mobile push", "short": "SNS push", "docs": "https://docs.aws.amazon.com/sns/latest/dg/sns-mobile-application-as-subscriber.html", "checked": "2026-12-11" },
         "azure": { "name": "Azure Notification Hubs", "short": "Notification Hubs", "docs": "https://learn.microsoft.com/en-us/azure/notification-hubs/notification-hubs-push-notification-overview", "checked": "2026-12-11" },
-        "gcp": { "name": "Firebase Cloud Messaging", "short": "FCM", "docs": "https://firebase.google.com/docs/cloud-messaging", "checked": "2026-12-11", "note": "Part of Firebase, Google's app platform." }
+        "gcp": { "name": "Firebase Cloud Messaging", "short": "FCM", "docs": "https://firebase.google.com/docs/cloud-messaging", "checked": "2026-12-11", "note": "Part of Firebase, Google’s app platform." }
       }
     }
   ],
   "jokes": [
-    { "id": "blockchain", "name": "Blockchain", "tile": "Blockchain", "lane": "data", "reason": "A shared ledger is for parties who don't trust each other. Your own database already trusts you." },
+    { "id": "blockchain", "name": "Blockchain", "tile": "Blockchain", "lane": "data", "reason": "A shared ledger is for parties who don’t trust each other. Your own database already trusts you." },
     { "id": "rewrite-in-rust", "name": "Rewrite it in Rust", "tile": "Rewrite in Rust", "lane": "services", "reason": "The language was never the bottleneck here. The design is." },
     { "id": "spreadsheet-db", "name": "A spreadsheet as the database", "tile": "Spreadsheet DB", "lane": "data", "reason": "It works until two people edit it at once, which is about now." }
   ]

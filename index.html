@@ -3,15 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="A falling-pieces game for practising system design interviews." />
+    <meta name="description" content="Load Bearing: a falling-pieces game for practising system design interviews, with AWS, Azure and Google Cloud modes." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='9' width='6' height='5' rx='1' fill='%232f6fde'/%3E%3Crect x='9' y='9' width='6' height='5' rx='1' fill='%23c46a12'/%3E%3Crect x='5' y='2' width='6' height='5' rx='1' fill='%231f8f5f'/%3E%3C/svg%3E" />
     <title>Load Bearing</title>
-    <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
+    <header class="site">
+      <a class="brand" href="./">Load Bearing</a>
+      <span class="preview">Preview: the answers are still being reviewed</span>
+    </header>
     <main id="app">
-      <h1>Load Bearing</h1>
-      <p>A falling-pieces game for practising system design interviews. Coming soon.</p>
+      <noscript>Load Bearing needs JavaScript to play.</noscript>
     </main>
+    <div id="live" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+    <footer class="site">
+      Not affiliated with AWS, Microsoft or Google. No cookies or tracking.
+      <a href="https://github.com/steve-cstech/load-bearing">Source on GitHub</a>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

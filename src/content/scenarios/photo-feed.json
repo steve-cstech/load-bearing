@@ -12,13 +12,13 @@
         {
           "concept": "relational-db",
           "reason": "Users, posts and follows are related data in modest amounts: a relational database handles them well.",
-          "alsoAccepted": [{ "concept": "key-value-db", "reason": "Also workable, if you design the keys around the feed's queries from the start." }]
+          "alsoAccepted": [{ "concept": "key-value-db", "reason": "Also workable, if you design the keys around the feed’s queries from the start." }]
         },
         { "concept": "object-storage", "reason": "Photos are files: keep them in object storage, not in the database." }
       ],
       "decoys": [
         { "concept": "graph-db", "reason": "Following is one hop, which a follows table answers. A graph database pays off for many-hop queries." },
-        { "concept": "kubernetes", "reason": "One service at this size doesn't need a cluster; a managed container service runs it." },
+        { "concept": "kubernetes", "reason": "One service at this size doesn’t need a cluster; a managed container service runs it." },
         { "concept": "event-stream", "reason": "Nothing needs a replayable log of events yet." }
       ]
     },
@@ -32,7 +32,7 @@
       ],
       "decoys": [
         { "concept": "multi-region-db", "reason": "The slowness comes from reads, not distance; replicas and a cache fix it in one region." },
-        { "concept": "service-mesh", "reason": "A mesh adds a hop to every call; it doesn't make feeds faster." },
+        { "concept": "service-mesh", "reason": "A mesh adds a hop to every call; it doesn’t make feeds faster." },
         { "concept": "websocket-gateway", "reason": "A feed is fetched when you open the app; nothing needs a live connection." }
       ]
     },
@@ -40,20 +40,20 @@
       "label": "Speed",
       "interviewer": "The feed must load in under 200 ms.",
       "needs": [
-        { "concept": "message-queue", "reason": "Posting puts a fan-out job on a queue, so the poster doesn't wait while every feed updates." },
-        { "concept": "fan-out-workers", "reason": "Workers copy each new post into followers' stored feeds, so reading a feed is one quick lookup." }
+        { "concept": "message-queue", "reason": "Posting puts a fan-out job on a queue, so the poster doesn’t wait while every feed updates." },
+        { "concept": "fan-out-workers", "reason": "Workers copy each new post into followers’ stored feeds, so reading a feed is one quick lookup." }
       ],
       "decoys": [
-        { "concept": "data-warehouse", "reason": "Analytics don't make anyone's feed faster." },
-        { "concept": "graph-db", "reason": "A stored feed is a list per user; there's no graph to walk at read time." }
+        { "concept": "data-warehouse", "reason": "Analytics don’t make anyone’s feed faster." },
+        { "concept": "graph-db", "reason": "A stored feed is a list per user; there’s no graph to walk at read time." }
       ]
     },
     {
       "label": "Celebrity",
       "interviewer": "A celebrity with 50 million followers joins, and people want to search captions.",
       "needs": [
-        { "concept": "hybrid-fan-out", "reason": "Copying one post into 50 million feeds takes far too long, so pull celebrities' posts in when a feed is read." },
-        { "concept": "search-index", "reason": "Caption search needs a full-text index; LIKE queries on the database won't keep up." }
+        { "concept": "hybrid-fan-out", "reason": "Copying one post into 50 million feeds takes far too long, so pull celebrities’ posts in when a feed is read." },
+        { "concept": "search-index", "reason": "Caption search needs a full-text index; LIKE queries on the database won’t keep up." }
       ],
       "decoys": [
         { "concept": "push-notifications", "reason": "Notifying 50 million followers about every post is a different feature, and a costly one." },
@@ -62,7 +62,7 @@
     }
   ],
   "askNext": [
-    "Fan-out on write or on read: where's the cut-off, and how would you pick it?",
+    "Fan-out on write or on read: where’s the cut-off, and how would you pick it?",
     "How would you rank the feed instead of showing it newest first?"
   ]
 }

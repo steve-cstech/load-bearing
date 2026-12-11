@@ -21,15 +21,15 @@
       "decoys": [
         { "concept": "data-warehouse", "reason": "No one has asked for analytics; this is about delivering messages." },
         { "concept": "graph-db", "reason": "Who talks to whom is a simple lookup, not a graph to walk." },
-        { "concept": "kubernetes", "reason": "10,000 connections fit on a few servers; there's nothing for a cluster to do yet." }
+        { "concept": "kubernetes", "reason": "10,000 connections fit on a few servers; there’s nothing for a cluster to do yet." }
       ]
     },
     {
       "label": "Groups",
-      "interviewer": "Add group chats, and a green dot for everyone who's online.",
+      "interviewer": "Add group chats, and a green dot for everyone who’s online.",
       "needs": [
-        { "concept": "pub-sub", "reason": "A group's members are connected to different servers; pub/sub gets each message to all of them." },
-        { "concept": "cache", "reason": "Who's online changes constantly and is read all the time: keep it in memory with a short expiry." }
+        { "concept": "pub-sub", "reason": "A group’s members are connected to different servers; pub/sub gets each message to all of them." },
+        { "concept": "cache", "reason": "Who’s online changes constantly and is read all the time: keep it in memory with a short expiry." }
       ],
       "decoys": [
         { "concept": "search-index", "reason": "Nobody has asked to search messages yet." },
@@ -41,10 +41,10 @@
       "interviewer": "People who are offline should still get their messages, and a notification on their phone.",
       "needs": [
         { "concept": "message-queue", "reason": "Delivering to offline users becomes background work, and a queue holds it until a worker sends it, so a spike loses nothing." },
-        { "concept": "push-notifications", "reason": "A closed app can only be woken through Apple's and Google's push services." }
+        { "concept": "push-notifications", "reason": "A closed app can only be woken through Apple’s and Google’s push services." }
       ],
       "decoys": [
-        { "concept": "service-mesh", "reason": "Three services talking to each other don't need a proxy on every call." },
+        { "concept": "service-mesh", "reason": "Three services talking to each other don’t need a proxy on every call." },
         { "concept": "data-warehouse", "reason": "Offline delivery is about getting messages through, not reporting on them." }
       ]
     },
@@ -56,7 +56,7 @@
         { "concept": "cdn", "reason": "A photo in a busy group is downloaded many times; a CDN serves it from near each reader." }
       ],
       "decoys": [
-        { "concept": "search-index", "reason": "Searching inside photos wasn't asked for." },
+        { "concept": "search-index", "reason": "Searching inside photos wasn’t asked for." },
         { "concept": "graph-db", "reason": "Files have no relationships worth a graph." }
       ]
     }

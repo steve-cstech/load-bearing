@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { content } from '../src/content';
+import type { Decision } from '../src/engine/engine';
+import { dailySeed } from '../src/engine/rng';
+import type { Tile } from '../src/engine/types';
+import { keyAction, swipeAction } from '../src/ui/input';
+import { dailyRound, roundFromParams } from '../src/ui/round';
+import { shareOrCopy } from '../src/ui/share';
+import { nextStreak, recordResult, type Store } from '../src/ui/storage';
+import { feedback, resultHeadline, rightAnswer, tileFace } from '../src/ui/text';
+
+const shortener = content.scenarios.find((s) => s.id === 'url-shortener')!;
+const ctx = (mode: 'aws' | 'azure' | 'gcp' | 'any' = 'aws') => ({ content, scenario: shortener, mode });
+const t = (concept: string, from: Tile['from'] = 'aws'): Tile => ({ uid: 1, concept, from });
+const d = (tile: Tile, outcome: Decision['outcome'], lane: Decision['lane'], correct: boolean, wave = 0): Decision => ({
+  wave,
+  tile,
+  outcome,
+  lane,
+  correct,
+});
+
+describe('tileFace', () => {
+  it('shows the cloud’s short name large and the concept small', () => {
+    expect(tileFace(t('cache'), 'aws', content)).toEqual({ big: 'ElastiCache', small: 'cache' });
+  });
+
+  it('shows another cloud’s name on a wrong-cloud tile', () => {
+    expect(tileFace(t('key-value-db', 'azure'), 'aws', content)).toEqual({ big: 'Cosmos DB', small: 'key-value DB' });
+  });
+
+  it('shows the concept only in Any cloud mode, or where the cloud has no service', () => {
+    expect(tileFace(t('cache', null), 'any', content)).toEqual({ big: 'cache', small: null });
+    expect(tileFace(t('id-generator'), 'aws', content)).toEqual({ big: 'ID generator', small: null });
+    expect(tileFace(t('blockchain'), 'aws', content)).toEqual({ big: 'Blockchain', small: null });
+  });
+});
+
+describe('feedback', () => {
+  it('gives the need’s reason when a piece locks in', () => {
+    expect(feedback(d(t('id-generator'), 'needed', 'services', true), ctx())).toContain('two servers must never hand out the same one');
+  });
+
+  it('gives the alternative’s own reason when an accepted alternative locks in', () => {
+    expect(feedback(d(t('relational-db'), 'needed', 'data', true), ctx())).toContain('one indexed table');
+  });
+
+  it('names the right lane for a needed piece in the wrong one', () => {
+    expect(feedback(d(t('key-value-db'), 'needed', 'edge', false), ctx())).toBe('Right piece, wrong lane: Key-value database belongs in Data. It will come back.');
+  });
+
+  it('says a binned needed piece was needed now, and comes back', () => {
+    expect(feedback(d(t('cache'), 'needed', null, false, 1), ctx())).toMatch(/^Cache was needed now: .+ It will come back\.$/);
+  });
+
+  it('points a premature piece at the wave that needs it', () => {
+    expect(feedback(d(t('cache'), 'premature', 'data', false), ctx())).toBe('Premature: not at this scale yet. Cache is needed in wave 2 (Viral).');
+    expect(feedback(d(t('cache'), 'premature', null, true), ctx())).toBe('Good call: Cache isn’t needed until wave 2 (Viral).');
+  });
+
+  it('uses the wave’s own reason for a decoy, then any wave’s, then a joke’s', () => {
+    expect(feedback(d(t('kubernetes'), 'decoy', 'services', false), ctx())).toContain('One small service');
+    expect(feedback(d(t('kubernetes'), 'decoy', null, true, 1), ctx())).toBe(
+      'Good call. More traffic means more copies of one service, which a managed container service already does.',
+    );
+    expect(feedback(d(t('blockchain'), 'decoy', 'data', false), ctx())).toContain('Your own database already trusts you');
+  });
+
+  it('explains a wrong-cloud tile by naming both clouds', () => {
+    expect(feedback(d(t('key-value-db', 'azure'), 'wrong-cloud', 'data', false), ctx())).toBe('Cosmos DB is Azure’s. This is an AWS round.');
+    expect(feedback(d(t('key-value-db', 'gcp'), 'wrong-cloud', null, true), ctx())).toBe('Good call: Firestore is Google Cloud’s. This is an AWS round.');
+  });
+
+  it('says you already have one', () => {
+    expect(feedback(d(t('cache'), 'already', 'data', false), ctx())).toBe('You already have one.');
+  });
+});
+
+describe('rightAnswer and resultHeadline', () => {
+  it('gives the lane for a needed piece and Bin for anything else', () => {
+    expect(rightAnswer(d(t('cache'), 'needed', null, false), content)).toBe('Data lane');
+    expect(rightAnswer(d(t('kubernetes'), 'decoy', 'services', false), content)).toBe('Bin');
+  });
+
+  it('words each ending', () => {
+    expect(resultHeadline('offer', null)).toBe('Offer made');
+    expect(resultHeadline('outage', 'data')).toBe('Outage in Data');
+    expect(resultHeadline('deadline', null)).toBe('Missed the deadline');
+  });
+});
+
+describe('rounds', () => {
+  const ids = ['url-shortener', 'group-chat', 'photo-feed'];
+
+  it('rotates the daily scenario by day and seeds it by date and cloud', () => {
+    expect(dailyRound('2026-12-11', 'aws', ids)).toEqual({
+      kind: 'daily',
+      day: 1,
+      date: '2026-12-11',
+      scenario: 'url-shortener',
+      mode: 'aws',
+      seed: dailySeed('2026-12-11', 'aws'),
+      timed: true,
+    });
+    expect(dailyRound('2026-12-12', 'gcp', ids).scenario).toBe('group-chat');
+    expect(dailyRound('2026-12-14', 'gcp', ids).scenario).toBe('url-shortener');
+  });
+
+  it('opens a practice round with a fixed seed from the address', () => {
+    expect(roundFromParams(new URLSearchParams('scenario=photo-feed&seed=42&cloud=azure&untimed=1'), ids, 'aws', 7)).toEqual({
+      kind: 'practice',
+      scenario: 'photo-feed',
+      mode: 'azure',
+      seed: 42,
+      timed: false,
+    });
+  });
+
+  it('falls back to the saved cloud and a random seed, and ignores an unknown scenario', () => {
+    expect(roundFromParams(new URLSearchParams('scenario=group-chat&seed=x&cloud=nope'), ids, 'gcp', 7)).toMatchObject({
+      mode: 'gcp',
+      seed: 7,
+      timed: true,
+    });
+    expect(roundFromParams(new URLSearchParams('scenario=nope'), ids, 'aws', 7)).toBeNull();
+    expect(roundFromParams(new URLSearchParams(''), ids, 'aws', 7)).toBeNull();
+  });
+});
+
+describe('storage', () => {
+  function memory(): Store & { data: Map<string, string> } {
+    const data = new Map<string, string>();
+    return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+  }
+
+  it('counts a streak of consecutive daily rounds', () => {
+    expect(nextStreak(null, '2026-12-11')).toEqual({ last: '2026-12-11', count: 1 });
+    expect(nextStreak({ last: '2026-12-11', count: 1 }, '2026-12-12')).toEqual({ last: '2026-12-12', count: 2 });
+    expect(nextStreak({ last: '2026-12-12', count: 2 }, '2026-12-12')).toEqual({ last: '2026-12-12', count: 2 });
+    expect(nextStreak({ last: '2026-12-12', count: 2 }, '2026-12-14')).toEqual({ last: '2026-12-14', count: 1 });
+  });
+
+  it('keeps the best score per scenario and cloud, and the streak for daily rounds only', () => {
+    const store = memory();
+    const daily = { kind: 'daily' as const, day: 1, date: '2026-12-11', scenario: 'url-shortener', mode: 'aws' as const, seed: 1, timed: true as const };
+    expect(recordResult(store, daily, 900)).toEqual({ best: 900, newBest: true, streak: 1 });
+    expect(recordResult(store, daily, 400)).toEqual({ best: 900, newBest: false, streak: 1 });
+    const practice = { kind: 'practice' as const, scenario: 'url-shortener', mode: 'azure' as const, seed: 1, timed: true };
+    expect(recordResult(store, practice, 100)).toEqual({ best: 100, newBest: true, streak: null });
+  });
+
+  it('keeps playing when storage is blocked', () => {
+    const broken: Store = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    const practice = { kind: 'practice' as const, scenario: 'url-shortener', mode: 'aws' as const, seed: 1, timed: true };
+    expect(recordResult(broken, practice, 100)).toEqual({ best: 100, newBest: true, streak: null });
+  });
+});
+
+describe('input', () => {
+  it('maps the keys in the plan to actions', () => {
+    expect(keyAction('ArrowLeft')).toEqual({ type: 'left' });
+    expect(keyAction('d')).toEqual({ type: 'right' });
+    expect(keyAction('ArrowDown')).toEqual({ type: 'tick' });
+    expect(keyAction(' ')).toEqual({ type: 'drop' });
+    expect(keyAction('ArrowUp')).toEqual({ type: 'bin' });
+    expect(keyAction('B')).toEqual({ type: 'bin' });
+    expect(keyAction('Escape')).toBe('pause');
+    expect(keyAction('x')).toBeNull();
+  });
+
+  it('reads a mostly vertical swipe of 40 px or more as drop (down) or bin (up)', () => {
+    expect(swipeAction(5, 60)).toBe('drop');
+    expect(swipeAction(-8, -45)).toBe('bin');
+    expect(swipeAction(5, 30)).toBeNull();
+    expect(swipeAction(80, 50)).toBeNull();
+  });
+});
+
+describe('shareOrCopy', () => {
+  it('uses the share sheet on a touch device, and the clipboard elsewhere', async () => {
+    const shared: string[] = [];
+    const copied: string[] = [];
+    const nav = {
+      share: async (d: { text: string }) => void shared.push(d.text),
+      clipboard: { writeText: async (s: string) => void copied.push(s) },
+    };
+    expect(await shareOrCopy('hi', nav, true)).toBe('shared');
+    expect(await shareOrCopy('hi', nav, false)).toBe('copied');
+    expect([shared, copied]).toEqual([['hi'], ['hi']]);
+  });
+
+  it('copies when sharing fails, and reports failure when nothing works', async () => {
+    const copied: string[] = [];
+    const flaky = {
+      share: async () => Promise.reject(new Error('no')),
+      clipboard: { writeText: async (s: string) => void copied.push(s) },
+    };
+    expect(await shareOrCopy('hi', flaky, true)).toBe('copied');
+    expect(await shareOrCopy('hi', {}, false)).toBe('failed');
+  });
+});
