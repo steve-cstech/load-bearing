@@ -152,7 +152,7 @@ export function interviewerCard(scenario: ScenarioContent, wave: number, onConti
     h('p', { class: 'eyebrow' }, `Wave ${wave + 1} of ${scenario.waves.length} · ${w.label}`),
     wave === 0 ? h('p', { class: 'brief' }, scenario.brief) : null,
     h('h2', { id: 'card-title', class: 'interviewer' }, `“${w.interviewer}”`),
-    h('p', { class: 'muted' }, 'Press Enter or Space to go on.'),
+    h('p', { class: 'muted key-hint' }, 'Press Enter or Space to go on.'),
     button,
   );
   queueMicrotask(() => button.focus());

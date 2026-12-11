@@ -560,6 +560,13 @@ label.check {
   margin: 0;
 }
 
+/* Phones and tablets have no keyboard to press. */
+@media (pointer: coarse) {
+  .key-hint {
+    display: none;
+  }
+}
+
 /* Debrief */
 
 .debrief h1 {
