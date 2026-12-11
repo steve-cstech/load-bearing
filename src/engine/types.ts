@@ -3,9 +3,6 @@
 export type Lane = 'edge' | 'services' | 'data' | 'async';
 export const LANES: readonly Lane[] = ['edge', 'services', 'data', 'async'];
 
-/** Slots in each lane. */
-export const LANE_HEIGHT = 6;
-
 export type Cloud = 'aws' | 'azure' | 'gcp';
 export const CLOUDS: readonly Cloud[] = ['aws', 'azure', 'gcp'];
 

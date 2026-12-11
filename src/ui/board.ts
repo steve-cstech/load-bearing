@@ -1,144 +1,328 @@
-import type { Content } from '../content/model';
-import type { Cell, GameState } from '../engine/engine';
-import { LANE_HEIGHT, LANES, type Lane, type Mode, type Tile } from '../engine/types';
-import { h } from './dom';
+import { USERS, type Content, type ScenarioContent } from '../content/model';
+import { placedConcepts, type GameState } from '../engine/game';
+import { LANES, type Lane, type Mode, type Tile } from '../engine/types';
+import { arrowPath, visibleArrows, type Rect } from './arrows';
+import { h, svg } from './dom';
 import { icon } from './icons';
-import { swipeAction } from './input';
-import { LANE_LABEL, tileFace } from './text';
+import { dragEnd, isDrag, zoneAt, zoneKey } from './input';
+import { ZONE_LABEL, laneOf, tileFace } from './text';
 
 export interface BoardHandlers {
-  lane(index: number): void;
-  drop(): void;
-  bin(): void;
+  place(uid: number, zone: Lane): void;
+  announce(text: string): void;
 }
 
-/** A tile drawn like a box on an architecture diagram. */
-export function tileEl(tile: Tile, mode: Mode, content: Content, kind: 'falling' | 'locked' | 'debt', lane?: Lane): HTMLElement {
+/** A part drawn like a box on an architecture diagram: a button in the tray, a box on the board or in the gallery. */
+export function partEl(tile: Tile, mode: Mode, content: Content, state: 'tray' | 'placed' | 'gallery'): HTMLElement {
   const face = tileFace(tile, mode, content);
-  const classes = ['tile', `tile-${kind}`, kind === 'locked' && lane ? `lane-${lane}` : ''].filter(Boolean).join(' ');
-  return h(
-    'div',
-    { class: classes },
-    kind === 'locked' ? icon('check', 'icon mark') : kind === 'debt' ? icon('debt', 'icon mark') : null,
-    h('span', { class: 'big' }, face.big),
-    face.small === null ? null : h('span', { class: 'small' }, face.small),
-  );
+  const body = [h('span', { class: 'big' }, face.big), face.small === null ? null : h('span', { class: 'small' }, face.small)];
+  if (state === 'tray') {
+    return h('button', { class: 'part', type: 'button', 'data-uid': tile.uid, 'aria-pressed': 'false' }, ...body);
+  }
+  // Spans, not divs: a placed part sits inside its zone's button.
+  if (state === 'gallery') return h('span', { class: 'part' }, ...body);
+  return h('span', { class: `part part-placed zone-${laneOf(content, tile.concept)}`, 'data-concept': tile.concept }, ...body);
 }
 
-/** The four lanes, the falling tile and its landing guide. Locked and debt blocks are keyed by tile, so they slide when they move. */
-export class Board {
+function faceText(tile: Tile, mode: Mode, content: Content): string {
+  const face = tileFace(tile, mode, content);
+  return face.small === null ? face.big : `${face.big}, ${face.small}`;
+}
+
+interface Drag {
+  uid: number;
+  pointer: number;
+  part: HTMLElement;
+  /** The copy that follows the pointer. */
+  copy: HTMLElement;
+  /** Where the part was grabbed, from its top left corner. */
+  grab: { x: number; y: number };
+  over: Lane | null;
+}
+
+let boards = 0;
+
+/**
+ * The Users box and the four zones, the wave's tray of parts under them, and the arrows between the parts placed.
+ * A part goes in three ways: dragged onto a zone; tapped, then a zone tapped; or picked up with Enter or Space, moved
+ * between zones with the arrow keys and placed with Enter. Without handlers the board is read-only and has no tray.
+ */
+export class DesignBoard {
   readonly el: HTMLElement;
-  readonly heads: HTMLElement;
-  private readonly field: HTMLElement;
-  private readonly ghost: HTMLElement;
-  private readonly slot: HTMLElement;
-  private cells = new Map<number, HTMLElement>();
-  private fallingUid = -1;
-  private readonly headCounts: HTMLElement[] = [];
+  private readonly board: HTMLElement;
+  private readonly users: HTMLElement;
+  private readonly zones: HTMLElement[];
+  private readonly zoneParts = new Map<Lane, HTMLElement>();
+  private readonly tray: HTMLElement | null;
+  private readonly arrows: SVGGElement;
+  private readonly markerId = `arrowhead-${++boards}`;
+  private readonly trayParts = new Map<number, HTMLButtonElement>();
+  private readonly placedParts = new Map<string, HTMLElement>();
+  private readonly resize: ResizeObserver;
+  private state: GameState | null = null;
+  /** The part picked up by a tap or a key, waiting for a zone. */
+  private held: number | null = null;
+  private press: { uid: number; pointer: number; x: number; y: number } | null = null;
+  private drag: Drag | null = null;
+  /** A drag just ended, so the click that follows it isn't a tap. */
+  private dragged = false;
+  private frame = 0;
 
   constructor(
     private readonly content: Content,
+    private readonly scenario: ScenarioContent,
     private readonly mode: Mode,
-    handlers: BoardHandlers,
+    private readonly handlers: BoardHandlers | null,
   ) {
-    this.heads = h(
-      'div',
-      { class: 'lane-heads' },
-      ...LANES.map((lane) => {
-        const count = h('span', { class: 'count' }, `0/${LANE_HEIGHT}`);
-        this.headCounts.push(count);
-        return h('div', { class: `lane-head lane-${lane}` }, icon(lane), h('span', { class: 'name' }, LANE_LABEL[lane]), count);
-      }),
+    this.users = h('div', { class: 'users', 'data-concept': USERS }, 'Users');
+    this.zones = LANES.map((lane, i) => {
+      const parts = h('span', { class: 'zone-parts' });
+      this.zoneParts.set(lane, parts);
+      const head = h('span', { class: 'zone-head' }, icon(lane), ZONE_LABEL[lane]);
+      if (!handlers) return h('div', { class: `zone zone-${lane}`, 'data-zone': lane, role: 'group', 'aria-label': ZONE_LABEL[lane] }, head, parts);
+      return h(
+        'button',
+        {
+          class: `zone zone-${lane}`,
+          type: 'button',
+          'data-zone': lane,
+          'aria-label': `Place in ${ZONE_LABEL[lane]}`,
+          disabled: true,
+          onclick: (e: Event) => this.placeHeld(lane, (e as MouseEvent).detail === 0),
+          onkeydown: (e: Event) => this.zoneKeydown(e as KeyboardEvent, i),
+        },
+        head,
+        parts,
+      );
+    });
+    this.arrows = svg('g');
+    const marker = svg(
+      'marker',
+      { id: this.markerId, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' },
+      svg('path', { d: 'M0 0L10 5L0 10z' }),
     );
-    this.field = h(
-      'div',
-      { class: 'field' },
-      ...LANES.map((lane, i) => h('div', { class: `lane lane-${lane}`, style: `--lane:${i}` })),
-    );
-    this.ghost = h('div', { class: 'ghost', 'aria-hidden': 'true' });
-    this.slot = h('div', { class: 'slot falling-slot', 'aria-hidden': 'true' });
-    this.field.append(this.ghost, this.slot);
-    this.el = h(
-      'div',
-      { class: 'board', role: 'group', 'aria-label': 'Board: tap a lane to move the tile there, swipe down to drop, swipe up to bin' },
-      this.field,
-    );
-    this.listen(handlers);
+    const layer = svg('svg', { class: 'arrows', 'aria-hidden': 'true' }, svg('defs', {}, marker), this.arrows);
+    this.board = h('div', { class: 'board' }, this.users, ...this.zones);
+    this.board.append(layer);
+    this.tray = handlers ? h('div', { class: 'tray', role: 'group', 'aria-label': 'Parts for this wave' }) : null;
+    this.el = h('div', { class: 'design-board' }, this.board, this.tray);
+    this.resize = new ResizeObserver(() => this.drawSoon());
+    this.resize.observe(this.board);
   }
 
-  private listen(handlers: BoardHandlers): void {
-    let start: { x: number; y: number; id: number } | null = null;
-    this.field.addEventListener('pointerdown', (e) => {
-      start = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    });
-    this.field.addEventListener('pointerup', (e) => {
-      if (!start || start.id !== e.pointerId) return;
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      start = null;
-      const swipe = swipeAction(dx, dy);
-      if (swipe === 'drop') return handlers.drop();
-      if (swipe === 'bin') return handlers.bin();
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
-        const rect = this.field.getBoundingClientRect();
-        handlers.lane(Math.max(0, Math.min(LANES.length - 1, Math.floor(((e.clientX - rect.left) / rect.width) * LANES.length))));
-      }
-    });
-    this.field.addEventListener('pointercancel', () => {
-      start = null;
-    });
+  /** A part is picked up or being dragged. */
+  get pickedUp(): boolean {
+    return this.held !== null || this.drag !== null;
   }
 
+  /** The zones, the tray, then the arrows on the next frame. */
   render(state: GameState): void {
-    const seen = new Set<number>();
-    state.lanes.forEach((cells: Cell[], li) => {
-      this.headCounts[li].textContent = `${cells.length}/${LANE_HEIGHT}`;
-      this.headCounts[li].parentElement?.classList.toggle('full', cells.length >= LANE_HEIGHT - 1);
-      cells.forEach((cell, k) => {
-        seen.add(cell.tile.uid);
-        let el = this.cells.get(cell.tile.uid);
-        const kind = cell.kind;
-        if (!el || el.dataset.kind !== kind) {
-          el?.remove();
-          el = h('div', { class: 'slot', 'data-kind': kind }, tileEl(cell.tile, this.mode, this.content, kind, LANES[li]));
-          this.cells.set(cell.tile.uid, el);
-          this.field.append(el);
-        }
-        el.style.setProperty('--lane', String(li));
-        el.style.setProperty('--r', String(LANE_HEIGHT - 1 - k));
-      });
-    });
-    for (const [uid, el] of this.cells) {
-      if (!seen.has(uid)) {
-        el.remove();
-        this.cells.delete(uid);
-      }
+    const prev = this.state;
+    this.state = state;
+    if (prev && prev.tray === state.tray && prev.placed === state.placed) return;
+
+    const inTray = new Set(state.tray.map((t) => t.uid));
+    for (const [uid, el] of this.trayParts) {
+      if (inTray.has(uid)) continue;
+      el.remove();
+      this.trayParts.delete(uid);
+    }
+    if (this.held !== null && !inTray.has(this.held)) this.setHeld(null);
+    if (this.drag && !inTray.has(this.drag.uid)) this.endDrag(null);
+    // Within a wave parts only leave the tray, so appending new ones keeps the order without moving the focused one.
+    for (const tile of state.tray) {
+      if (this.trayParts.has(tile.uid) || !this.tray) continue;
+      const el = partEl(tile, this.mode, this.content, 'tray') as HTMLButtonElement;
+      this.listen(el, tile);
+      this.trayParts.set(tile.uid, el);
+      this.tray.append(el);
     }
 
-    const f = state.falling;
-    this.slot.hidden = f === null;
-    this.ghost.hidden = f === null;
-    if (f === null) return;
-    if (f.tile.uid !== this.fallingUid) {
-      this.fallingUid = f.tile.uid;
-      this.slot.classList.add('appearing');
-      this.slot.replaceChildren(tileEl(f.tile, this.mode, this.content, 'falling'));
-      requestAnimationFrame(() => requestAnimationFrame(() => this.slot.classList.remove('appearing')));
+    for (const p of state.placed) {
+      if (this.placedParts.has(p.tile.concept)) continue;
+      const el = partEl(p.tile, this.mode, this.content, 'placed');
+      this.placedParts.set(p.tile.concept, el);
+      this.zoneParts.get(p.zone)!.append(el);
     }
-    this.slot.style.setProperty('--lane', String(f.lane));
-    this.slot.style.setProperty('--r', String(f.row));
-    const height = state.lanes[f.lane].length;
-    this.ghost.hidden = height >= LANE_HEIGHT;
-    this.ghost.style.setProperty('--lane', String(f.lane));
-    this.ghost.style.setProperty('--r', String(LANE_HEIGHT - 1 - height));
+    this.drawSoon();
   }
 
-  /** A brief highlight on a block that just landed. */
-  flash(uid: number): void {
-    const el = this.cells.get(uid);
+  /** Shakes a part that went back to the tray. */
+  bounce(uid: number): void {
+    const el = this.trayParts.get(uid);
     if (!el) return;
-    el.classList.remove('flash');
+    el.classList.remove('bounce');
     void el.offsetWidth;
-    el.classList.add('flash');
+    el.classList.add('bounce');
+  }
+
+  /** Puts a picked-up or dragged part back in the tray, with focus on it. */
+  cancel(): void {
+    if (this.drag) {
+      this.endDrag(null);
+      return;
+    }
+    if (this.held === null) return;
+    this.trayParts.get(this.held)?.focus();
+    this.setHeld(null);
+    this.handlers?.announce('Put back in the tray.');
+  }
+
+  /** Focus on the first part in the tray, for a keyboard player starting a wave. */
+  focusPart(): void {
+    this.tray?.querySelector('button')?.focus();
+  }
+
+  destroy(): void {
+    this.resize.disconnect();
+    cancelAnimationFrame(this.frame);
+    this.drag?.copy.remove();
+    this.drag = null;
+  }
+
+  private setHeld(uid: number | null): void {
+    this.held = uid;
+    for (const [u, el] of this.trayParts) el.setAttribute('aria-pressed', String(u === uid));
+    for (const z of this.zones) if (z instanceof HTMLButtonElement) z.disabled = uid === null;
+    this.el.classList.toggle('holding', uid !== null);
+  }
+
+  private pickUp(tile: Tile, byKeyboard: boolean): void {
+    if (this.held === tile.uid) {
+      this.setHeld(null);
+      this.handlers?.announce('Put back in the tray.');
+      return;
+    }
+    this.setHeld(tile.uid);
+    this.handlers?.announce(`Picked up ${faceText(tile, this.mode, this.content)}. Choose a zone.`);
+    if (byKeyboard) this.zones[0].focus();
+  }
+
+  /** Places the picked-up part. From the keyboard, focus goes back to the tray: the same part if it bounced. */
+  private placeHeld(zone: Lane, byKeyboard: boolean): void {
+    const uid = this.held;
+    if (uid === null || !this.handlers) return;
+    const part = this.trayParts.get(uid);
+    // Move focus before the zones are disabled under it.
+    if (byKeyboard) part?.focus();
+    this.setHeld(null);
+    this.handlers.place(uid, zone);
+    if (byKeyboard && !part?.isConnected) this.focusPart();
+  }
+
+  private zoneKeydown(e: KeyboardEvent, index: number): void {
+    if (this.held === null || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = zoneKey(e.key, index);
+    // Enter and Space click the zone, which places the part; Esc goes to cancel() through the round's key handler.
+    if (k === null || typeof k === 'string') return;
+    e.preventDefault();
+    this.zones[k.move].focus();
+  }
+
+  private listen(part: HTMLButtonElement, tile: Tile): void {
+    part.addEventListener('click', (e) => {
+      if (e.detail > 0 && this.dragged) {
+        this.dragged = false;
+        return;
+      }
+      this.pickUp(tile, e.detail === 0);
+    });
+    part.addEventListener('pointerdown', (e) => {
+      this.dragged = false;
+      if (!e.isPrimary || e.button !== 0) return;
+      this.press = { uid: tile.uid, pointer: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    part.addEventListener('pointermove', (e) => {
+      const p = this.press;
+      if (!p || p.pointer !== e.pointerId || p.uid !== tile.uid) return;
+      if (!this.drag) {
+        // The press ended somewhere this part didn't hear about.
+        if (e.buttons === 0) {
+          this.press = null;
+          return;
+        }
+        if (!isDrag(e.clientX - p.x, e.clientY - p.y)) return;
+        this.startDrag(part, p);
+      }
+      this.moveDrag(e.clientX, e.clientY);
+    });
+    part.addEventListener('pointerup', (e) => {
+      if (this.press?.pointer !== e.pointerId) return;
+      this.press = null;
+      if (this.drag) this.endDrag(zoneAt(e.clientX, e.clientY, this.zoneRects()));
+    });
+    part.addEventListener('pointercancel', (e) => {
+      if (this.press?.pointer !== e.pointerId) return;
+      this.press = null;
+      if (this.drag) this.endDrag(null);
+    });
+  }
+
+  private zoneRects() {
+    return this.zones.map((z, i) => ({ zone: LANES[i], rect: z.getBoundingClientRect() }));
+  }
+
+  private startDrag(part: HTMLElement, p: { uid: number; pointer: number; x: number; y: number }): void {
+    if (this.held !== null) this.setHeld(null);
+    part.setPointerCapture(p.pointer);
+    const r = part.getBoundingClientRect();
+    const copy = part.cloneNode(true) as HTMLElement;
+    copy.className = 'part drag-copy';
+    copy.removeAttribute('data-uid');
+    copy.setAttribute('aria-hidden', 'true');
+    copy.style.width = `${r.width}px`;
+    copy.style.height = `${r.height}px`;
+    document.body.append(copy);
+    part.classList.add('dragging');
+    this.el.classList.add('holding');
+    this.drag = { uid: p.uid, pointer: p.pointer, part, copy, grab: { x: p.x - r.left, y: p.y - r.top }, over: null };
+  }
+
+  private moveDrag(x: number, y: number): void {
+    const d = this.drag!;
+    d.copy.style.transform = `translate(${x - d.grab.x}px, ${y - d.grab.y}px)`;
+    const over = zoneAt(x, y, this.zoneRects());
+    if (over === d.over) return;
+    d.over = over;
+    this.zones.forEach((z, i) => z.classList.toggle('over', LANES[i] === over));
+  }
+
+  /** Ends a drag: placed on the zone under the pointer, or back to the tray when there is none. */
+  private endDrag(zone: Lane | null): void {
+    const d = this.drag!;
+    this.drag = null;
+    this.dragged = true;
+    d.copy.remove();
+    d.part.classList.remove('dragging');
+    if (d.part.hasPointerCapture(d.pointer)) d.part.releasePointerCapture(d.pointer);
+    for (const z of this.zones) z.classList.remove('over');
+    this.el.classList.toggle('holding', this.held !== null);
+    const end = dragEnd(zone);
+    if (end.type === 'place') this.handlers?.place(d.uid, end.zone);
+  }
+
+  private drawSoon(): void {
+    if (this.frame === 0) this.frame = requestAnimationFrame(() => this.drawArrows());
+  }
+
+  /** Measures the Users box and each placed part against the board, and draws the arrows between them. */
+  private drawArrows(): void {
+    this.frame = 0;
+    if (!this.state) return;
+    const box = this.board.getBoundingClientRect();
+    const left = box.left + this.board.clientLeft;
+    const top = box.top + this.board.clientTop;
+    const rect = (el: Element): Rect => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - left, y: r.top - top, w: r.width, h: r.height };
+    };
+    const ends = new Map<string, Element>([[USERS, this.users], ...this.placedParts]);
+    const paths = visibleArrows(this.scenario, placedConcepts(this.state)).flatMap((a) => {
+      const from = ends.get(a.from);
+      const to = ends.get(a.to);
+      if (!from || !to) return [];
+      return [svg('path', { d: arrowPath(rect(from), rect(to)), 'marker-end': `url(#${this.markerId})` })];
+    });
+    this.arrows.replaceChildren(...paths);
   }
 }

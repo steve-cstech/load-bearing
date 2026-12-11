@@ -1,23 +1,14 @@
 /**
  * Records docs/demo.gif from a real round: `npm run record:demo`. Needs ffmpeg on the PATH.
  *
- * It builds the site, serves it, and plays a fixed-seed practice round in Chrome with key presses, at a pace a person
- * can follow. The same engine runs here alongside the page with the same seed, so the script always knows what the
- * falling tile is; the page itself is never read or changed. It makes one deliberate mistake in wave 1, so the GIF
- * shows debt being created and then paid off by a clean wave.
+ * It builds the site, serves it, and plays a fixed-seed practice round in Chrome, then turns the video into a GIF.
+ * The falling game's key-steering loop went with the falling engine; playing the drag-and-drop round is still to come
+ * (Task 8 of the drag-and-drop plan), so for now the script stops with an error once the page is open.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, statSync } from 'node:fs';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser } from 'playwright';
 import { build, preview } from 'vite';
-import { rawContent } from '../src/content/raw';
-import { parseContent } from '../src/content/schema';
-import { toCatalogue, toEngineScenario } from '../src/content/model';
-import { classify, newRound, step, type Action, type GameState } from '../src/engine/engine';
-import { LANES } from '../src/engine/types';
-
-/** Validated here too, so a script run straight after an edit reports a broken file clearly. */
-const content = parseContent(rawContent);
 
 const SCENARIO = 'url-shortener';
 const MODE = 'aws';
@@ -29,15 +20,6 @@ const FPS = 5;
 /** The 🟨 grade's yellow as Chrome draws it on macOS, sampled from a recording. */
 const GRADE_YELLOW = '0xf4c519';
 
-const KEY: Record<Exclude<Action['type'], 'moveTo'>, string> = {
-  tick: 'ArrowDown',
-  left: 'ArrowLeft',
-  right: 'ArrowRight',
-  drop: ' ',
-  bin: 'ArrowUp',
-  continue: 'Enter',
-};
-
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function launch(): Promise<Browser> {
@@ -46,6 +28,11 @@ async function launch(): Promise<Browser> {
   } catch {
     return chromium.launch();
   }
+}
+
+/** Plays the round in the page. */
+async function playRound(): Promise<void> {
+  throw new Error('Rewritten in Task 8: the demo needs a drag-and-drop player.');
 }
 
 async function main(): Promise<void> {
@@ -60,39 +47,8 @@ async function main(): Promise<void> {
   const page = await context.newPage();
   await page.goto(`${base}?scenario=${SCENARIO}&seed=${SEED}&cloud=${MODE}&untimed=1`);
 
-  const scenario = content.scenarios.find((s) => s.id === SCENARIO)!;
-  const catalogue = toCatalogue(content);
-  let state: GameState = newRound({ scenario: toEngineScenario(scenario), catalogue, mode: MODE, seed: SEED });
-  let mistakeMade = false;
-
-  async function press(page: Page, type: Exclude<Action['type'], 'moveTo'>, wait = 260): Promise<void> {
-    await page.keyboard.press(KEY[type]);
-    state = step(state, { type } as Action).state;
-    await pause(wait);
-  }
-
   await pause(1800);
-  for (let i = 0; i < 300 && state.phase !== 'over'; i++) {
-    if (state.phase === 'between') {
-      await press(page, 'continue', 500);
-      continue;
-    }
-    const f = state.falling!;
-    await press(page, 'tick', 200);
-    await press(page, 'tick', 200);
-    const outcome = classify(state, f.tile);
-    const own = LANES.indexOf(catalogue.concepts[f.tile.concept].lane);
-    const keep = outcome === 'needed' || (!mistakeMade && state.wave === 0 && outcome === 'decoy');
-    if (!keep) {
-      await press(page, 'bin', 1000);
-      continue;
-    }
-    if (outcome !== 'needed') mistakeMade = true;
-    while (state.falling && state.falling.lane < own) await press(page, 'right', 180);
-    while (state.falling && state.falling.lane > own) await press(page, 'left', 180);
-    await press(page, 'drop', 1200);
-    if ((state.phase as GameState['phase']) === 'between') await pause(1500);
-  }
+  await playRound();
 
   // Hold on the top of the debrief: the result, the wave grades and the share text.
   await pause(4500);
@@ -114,7 +70,7 @@ async function main(): Promise<void> {
   mkdirSync('docs', { recursive: true });
   ff(['-ss', '0.6', '-i', webm, '-i', withYellow, '-lavfi', `${scale}[x];[x][1:v]paletteuse=dither=none:diff_mode=rectangle`, OUT]);
   const bytes = statSync(OUT).size;
-  console.log(`Wrote ${OUT}: ${(bytes / 1024 / 1024).toFixed(2)} MB, result: ${state.result}, score ${state.score}.`);
+  console.log(`Wrote ${OUT}: ${(bytes / 1024 / 1024).toFixed(2)} MB.`);
   if (bytes >= MAX_BYTES) {
     console.error('The GIF is 3 MB or more: lower the frame rate or the size.');
     process.exit(1);

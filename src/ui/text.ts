@@ -1,8 +1,8 @@
 import type { Content, ScenarioContent } from '../content/model';
-import type { Decision, Result } from '../engine/engine';
+import type { Decision, Result } from '../engine/game';
 import type { Cloud, Lane, Mode, Tile } from '../engine/types';
 
-export const LANE_LABEL: Record<Lane, string> = { edge: 'Edge', services: 'Services', data: 'Data', async: 'Async' };
+export const ZONE_LABEL: Record<Lane, string> = { edge: 'Edge', services: 'Services', data: 'Data', async: 'Async' };
 export const CLOUD_LABEL: Record<Cloud, string> = { aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud' };
 export const MODE_NAME: Record<Mode, string> = { ...CLOUD_LABEL, any: 'Any cloud' };
 
@@ -67,39 +67,45 @@ function neededIn(ctx: TextContext, concept: string): { n: number; label: string
 /** One line on what a decision was worth and why, for the live feedback and the debrief. */
 export function feedback(d: Decision, ctx: TextContext): string {
   const name = conceptName(ctx.content, d.tile.concept);
-  const binned = d.lane === null;
+  // Left in the tray: still there when the wave ended.
+  const left = d.zone === null;
   switch (d.outcome) {
     case 'needed': {
       const reason = needReason(ctx, d.wave, d.tile.concept);
       if (d.correct) return `${name}: ${reason}`;
-      if (binned) return `${name} was needed now: ${reason} It will come back.`;
-      return `Right piece, wrong lane: ${name} belongs in ${LANE_LABEL[laneOf(ctx.content, d.tile.concept)]}. It will come back.`;
+      if (left) return `${name} was needed: ${reason}`;
+      return `Right piece, wrong zone: ${name} belongs in ${ZONE_LABEL[laneOf(ctx.content, d.tile.concept)]}.`;
     }
     case 'premature': {
       const when = neededIn(ctx, d.tile.concept);
       const at = when ? `wave ${when.n} (${when.label})` : 'a later wave';
-      return binned ? `Good call: ${name} isn’t needed until ${at}.` : `Premature: not at this scale yet. ${name} is needed in ${at}.`;
+      return left ? `Good call: ${name} isn’t needed until ${at}.` : `Premature: not at this scale yet. ${name} is needed in ${at}.`;
     }
     case 'decoy': {
       const reason = decoyReason(ctx, d.wave, d.tile.concept);
-      return binned ? `Good call. ${reason}` : reason;
+      return left ? `Good call. ${reason}` : reason;
     }
     case 'wrong-cloud': {
       const which = d.tile.from === null ? 'another cloud' : `${CLOUD_LABEL[d.tile.from]}’s`;
       const line = `${shortName(ctx.content, d.tile) ?? name} is ${which}. This is an ${MODE_NAME[ctx.mode]} round.`;
-      return binned ? `Good call: ${line}` : line;
+      return left ? `Good call: ${line}` : line;
     }
     case 'already':
-      return binned ? 'Good call: you already have one.' : 'You already have one.';
+      return left ? 'Good call: you already have one.' : 'You already have one.';
   }
 }
 
-export function rightAnswer(d: Decision, content: Content): string {
-  return d.outcome === 'needed' ? `${LANE_LABEL[laneOf(content, d.tile.concept)]} lane` : 'Bin';
+/** What the live region says when a part goes in: where it went, and why the design needs it. */
+export function placedText(d: Decision, ctx: TextContext): string {
+  const zone = ZONE_LABEL[d.zone ?? laneOf(ctx.content, d.tile.concept)];
+  return `${conceptName(ctx.content, d.tile.concept)} placed in ${zone}. ${needReason(ctx, d.wave, d.tile.concept)}`;
 }
 
-export function resultHeadline(result: Result, lane: Lane | null): string {
-  if (result === 'offer') return 'Offer made';
-  if (result === 'outage') return `Outage in ${lane ? LANE_LABEL[lane] : 'a lane'}`;
-  return 'Missed the deadline';
+export function rightAnswer(d: Decision, content: Content): string {
+  return d.outcome === 'needed' ? `${ZONE_LABEL[laneOf(content, d.tile.concept)]} zone` : 'Leave it in the tray';
+}
+
+/** The debrief's headline. `wave` is the wave being played when the round ended, counted from 0. */
+export function resultHeadline(result: Result, wave: number): string {
+  return result === 'offer' ? 'Offer made' : `Out of time in wave ${wave + 1}`;
 }

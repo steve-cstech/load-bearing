@@ -1,16 +1,7 @@
-import type { WaveRecord } from './engine';
+import type { WaveRecord } from './game';
 import type { Mode } from './types';
 
-/** Points for each event in a round. */
-export const POINTS = {
-  lock: 100,
-  binNeeded: -25,
-  binRight: 25,
-  waveClear: 200,
-  cleanWave: 100,
-} as const;
-
-/** clean: no new debt · some: 1–2 · heavy: 3+ · boom: outage or missed deadline · none: not reached. */
+/** clean: no mistakes · some: 1–2 · heavy: 3+ · boom: out of time · none: not reached. */
 export type Grade = 'clean' | 'some' | 'heavy' | 'boom' | 'none';
 
 const GRADE_MARK: Record<Grade, string> = { clean: '🟩', some: '🟨', heavy: '🟥', boom: '💥', none: '⬜' };
@@ -22,8 +13,8 @@ const SHARE_URL = 'steve-cstech.github.io/load-bearing';
 export function waveGrades(waves: readonly WaveRecord[], totalWaves: number): Grade[] {
   const played = waves.map((w): Grade => {
     if (w.result !== 'cleared') return 'boom';
-    if (w.debt === 0) return 'clean';
-    return w.debt <= 2 ? 'some' : 'heavy';
+    if (w.mistakes === 0) return 'clean';
+    return w.mistakes <= 2 ? 'some' : 'heavy';
   });
   return [...played, ...Array<Grade>(Math.max(0, totalWaves - played.length)).fill('none')];
 }

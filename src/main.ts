@@ -1,29 +1,27 @@
 import './styles.css';
 import { content } from './content';
 import { toCatalogue, toEngineScenario, type ScenarioContent } from './content/model';
-import { newRound, rowInterval, step, type Action, type GameEvent, type GameState, type Result } from './engine/engine';
+import { newGame, step, type Action, type Decision, type GameEvent, type GameState, type Result } from './engine/game';
 import { utcDate } from './engine/rng';
 import { shareText } from './engine/scoring';
-import { LANES, type Lane, type Mode } from './engine/types';
-import { Board } from './ui/board';
+import type { Mode } from './engine/types';
+import { DesignBoard } from './ui/board';
 import { h } from './ui/dom';
-import { icon } from './ui/icons';
-import { keyAction, ownsKey } from './ui/input';
+import { ownsKey, roundKey } from './ui/input';
 import { dailyRound, roundFromParams, type RoundSetup } from './ui/round';
 import { debrief, designPanel, gallery, hud, interviewerCard, pauseCard, startScreen } from './ui/screens';
 import { shareOrCopy } from './ui/share';
 import { loadCloud, loadStreak, nextStreak, recordResult, saveCloud, type Store } from './ui/storage';
-import { LANE_LABEL, feedback, tileFace } from './ui/text';
+import { feedback, placedText } from './ui/text';
 
 const app = document.getElementById('app')!;
 const live = document.getElementById('live')!;
 const catalogue = toCatalogue(content);
 const scenarioIds = content.scenarios.map((s) => s.id);
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const touch = window.matchMedia('(pointer: coarse)').matches;
 
-/** With reduced motion the game also starts a little slower. */
-const REDUCED_MOTION_SLOWER = 1.25;
+/** The longest frame the clock counts, so a stalled or backgrounded tab doesn't eat the wave. */
+const MAX_FRAME_MS = 250;
 /** How long the final board stays up before the debrief. */
 const DEBRIEF_DELAY_MS = 900;
 
@@ -102,34 +100,29 @@ function play(setup: RoundSetup): void {
   stopRound?.();
   const scenario = scenarioById(setup.scenario);
   document.title = `${scenario.title} · Load Bearing`;
-  let state: GameState = newRound({ scenario: toEngineScenario(scenario), catalogue, mode: setup.mode, seed: setup.seed });
+  let state: GameState = newGame({
+    scenario: toEngineScenario(scenario),
+    catalogue,
+    mode: setup.mode,
+    seed: setup.seed,
+    timed: setup.timed,
+  });
   let paused = false;
   let ended = false;
-  let outageLane: Lane | null = null;
-  let acc = 0;
   let last = performance.now();
   let frame = 0;
   let endTimer = 0;
 
   const ctx = { content, scenario, mode: setup.mode };
   const top = hud();
-  const design = designPanel(content, setup.mode);
-  const message = h('p', { class: 'feedback', 'aria-hidden': 'true' }, 'Your first tile is on its way.');
-  const board = new Board(content, setup.mode, {
-    lane: (i) => dispatch({ type: 'moveTo', lane: i }),
-    drop: () => dispatch({ type: 'drop' }),
-    bin: () => dispatch({ type: 'bin' }),
+  const design = designPanel(content, scenario, setup.mode);
+  const message = h('p', { class: 'feedback', 'aria-hidden': 'true' }, 'Put each part the design needs in its zone. Leave the rest in the tray.');
+  const board = new DesignBoard(content, scenario, setup.mode, {
+    place: (uid, zone) => dispatch({ type: 'place', uid, zone }),
+    announce,
   });
   const overlay = h('div', { class: 'overlay-host' });
-  const controls = h(
-    'div',
-    { class: 'controls' },
-    h('button', { class: 'control', 'aria-label': 'Move left', onclick: () => dispatch({ type: 'left' }) }, icon('left')),
-    h('button', { class: 'control bin', onclick: () => dispatch({ type: 'bin' }) }, icon('bin'), 'Bin'),
-    h('button', { class: 'control drop', onclick: () => dispatch({ type: 'drop' }) }, icon('drop'), 'Drop'),
-    h('button', { class: 'control', 'aria-label': 'Move right', onclick: () => dispatch({ type: 'right' }) }, icon('right')),
-  );
-  const playArea = h('div', { class: 'play' }, h('div', { class: 'board-wrap' }, board.heads, board.el, message, controls), design.el);
+  const playArea = h('div', { class: 'play' }, h('div', { class: 'board-wrap' }, board.el, message), design.el);
   top.pause.addEventListener('click', () => setPaused(true));
   app.replaceChildren(h('section', { class: 'game' }, top.el, playArea, overlay));
 
@@ -164,14 +157,15 @@ function play(setup: RoundSetup): void {
     design.update(state);
   }
 
-  function showCard(): void {
+  /** Opens the interviewer's card for the next wave, and returns what to announce. */
+  function showCard(): string {
     overlay.replaceChildren(interviewerCard(scenario, state.wave, () => dispatch({ type: 'continue' })));
     setBackgroundInert(true);
-    announce(`Wave ${state.wave + 1}. ${scenario.waves[state.wave].interviewer}`);
+    return `Wave ${state.wave + 1}. ${scenario.waves[state.wave].interviewer}`;
   }
 
   function setPaused(p: boolean): void {
-    if (ended || state.phase !== 'falling' || p === paused) return;
+    if (ended || state.phase !== 'placing' || p === paused) return;
     paused = p;
     if (p) {
       overlay.replaceChildren(pauseCard(() => setPaused(false), showStart));
@@ -180,59 +174,67 @@ function play(setup: RoundSetup): void {
     } else {
       overlay.replaceChildren();
       setBackgroundInert(false);
-      acc = 0;
       startLoop();
       announce('Resumed.');
     }
   }
 
-  function handle(events: GameEvent[]): void {
+  /** The latest decision about a part: a part can bounce more than once, and a cleared wave logs what was left. */
+  function decisionFor(uid: number): Decision {
+    for (let i = state.log.length - 1; i >= 0; i--) if (state.log[i].tile.uid === uid) return state.log[i];
+    throw new Error(`No decision for part ${uid}`);
+  }
+
+  /** Acts on what happened, and returns what to announce. */
+  function handle(events: GameEvent[]): string[] {
+    const said: string[] = [];
     for (const e of events) {
       switch (e.type) {
         case 'wave-started':
           overlay.replaceChildren();
           setBackgroundInert(false);
+          // A keyboard player who closed the card goes straight to the new parts.
+          if (lastInput === 'keyboard') board.focusPart();
           startLoop();
           break;
-        case 'spawned': {
-          acc = 0;
-          const face = tileFace(e.tile, setup.mode, content);
-          const over = state.falling ? LANE_LABEL[LANES[state.falling.lane]] : '';
-          announce(`${message.textContent ?? ''} Next tile: ${face.big}${face.small ? `, ${face.small}` : ''}, over ${over}.`);
+        case 'placed': {
+          const d = decisionFor(e.tile.uid);
+          message.textContent = feedback(d, ctx);
+          message.className = 'feedback good';
+          said.push(placedText(d, ctx));
           break;
         }
-        case 'locked':
-        case 'debt':
-        case 'binned': {
-          const d = state.log.at(-1)!;
+        case 'bounced': {
+          const d = decisionFor(e.tile.uid);
           message.textContent = feedback(d, ctx);
-          message.className = `feedback ${d.correct ? 'good' : 'bad'}`;
-          if (e.type !== 'binned') queueMicrotask(() => board.flash(e.tile.uid));
+          message.className = 'feedback bad';
+          board.bounce(e.tile.uid);
+          said.push(message.textContent);
           break;
         }
         case 'wave-cleared':
-          message.textContent = `Wave cleared: +${e.points}${e.clean ? ', clean' : ''}.${e.paidOff ? ' Your oldest debt is paid off.' : ''}`;
+          message.textContent = `Wave cleared: +${e.points}${e.clean ? ', clean' : ''}.`;
           message.className = 'feedback good';
+          said.push(message.textContent);
           break;
         case 'round-over':
-          outageLane = e.lane;
           finish(e.result);
           break;
       }
     }
+    return said;
   }
 
   function dispatch(action: Action): void {
     if (ended || paused) return;
     const r = step(state, action);
     if (r.state === state) return;
-    const movedFrom = state.falling?.lane;
     state = r.state;
-    handle(r.events);
+    // Render first, so a bounce shakes the part where it now is.
     render();
-    const moved = action.type === 'left' || action.type === 'right' || action.type === 'moveTo';
-    if (moved && state.falling && state.falling.lane !== movedFrom) announce(LANE_LABEL[LANES[state.falling.lane]]);
-    if (state.phase === 'between' && !ended && r.events.some((e) => e.type === 'wave-cleared')) showCard();
+    const said = handle(r.events);
+    if (state.phase === 'between' && !ended && r.events.some((e) => e.type === 'wave-cleared')) said.push(showCard());
+    if (said.length > 0) announce(said.join(' '));
   }
 
   function finish(result: Result): void {
@@ -255,7 +257,6 @@ function play(setup: RoundSetup): void {
           setup,
           state,
           result,
-          outageLane,
           ...saved,
           shareText: text,
           async onShare() {
@@ -276,29 +277,34 @@ function play(setup: RoundSetup): void {
   }
 
   function onKey(e: KeyboardEvent): void {
+    // Handled already (a zone's arrow keys), or a browser shortcut such as Ctrl+P.
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
-    if (t instanceof HTMLElement && ownsKey(t.tagName, e.key, { gameControl: t.closest('.controls, .hud') !== null, keyboardFocus: keyboardFocused })) return;
-    if (state.phase === 'between' && !ended) {
+    if (t instanceof HTMLElement && ownsKey(t.tagName, e.key, { gameControl: t.closest('.design-board, .hud') !== null, keyboardFocus: keyboardFocused })) return;
+    if (ended) return;
+    if (state.phase === 'between') {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         dispatch({ type: 'continue' });
       }
       return;
     }
-    const a = keyAction(e.key);
-    if (a === null || ended) return;
-    e.preventDefault();
-    if (a === 'pause') return setPaused(!paused);
-    dispatch(a);
+    if (roundKey(e.key, board.pickedUp) === 'pause') {
+      e.preventDefault();
+      setPaused(!paused);
+    } else if (e.key === 'Escape' && board.pickedUp && !paused) {
+      e.preventDefault();
+      board.cancel();
+    }
   }
 
   function onVisibility(): void {
     if (document.hidden) setPaused(true);
   }
 
-  /** The clock only runs while a timed wave is falling, so a paused, untimed or finished round costs no frames. */
+  /** The clock only runs while a timed wave is being played, so a paused, untimed or finished round costs no frames. */
   function running(): boolean {
-    return setup.timed && !paused && !ended && state.phase === 'falling';
+    return setup.timed && !paused && !ended && state.phase === 'placing';
   }
 
   function startLoop(): void {
@@ -310,31 +316,27 @@ function play(setup: RoundSetup): void {
     frame = 0;
     if (!running()) return;
     // A frame requested from an input handler can carry a timestamp from just before it, so never step backwards.
-    acc += Math.max(0, Math.min(now - last, 250));
+    const ms = Math.max(0, Math.min(now - last, MAX_FRAME_MS));
     last = now;
-    const interval = rowInterval(state.wave) * (reducedMotion.matches ? REDUCED_MOTION_SLOWER : 1);
-    while (acc >= interval && running()) {
-      acc -= interval;
-      dispatch({ type: 'tick' });
-    }
+    if (ms > 0) dispatch({ type: 'tick', ms });
     if (frame === 0 && running()) frame = requestAnimationFrame(loop);
   }
 
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onVisibility);
-  startLoop();
   stopRound = () => {
     cancelAnimationFrame(frame);
     window.clearTimeout(endTimer);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisibility);
+    board.destroy();
     returnFocus = null; // The round is going away: nothing to return to.
     setBackgroundInert(false);
     stopRound = null;
   };
 
   render();
-  showCard();
+  announce(showCard());
 }
 
 function boot(): void {

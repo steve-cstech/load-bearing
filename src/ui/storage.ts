@@ -12,7 +12,7 @@ export interface Streak {
   count: number;
 }
 
-const KEY = { cloud: 'lb.cloud', streak: 'lb.streak', best: (scenario: string, mode: Mode) => `lb.best.${scenario}.${mode}` };
+const KEY = { cloud: 'lb.cloud', streak: 'lb.streak', best: (scenario: string, mode: Mode) => `lb2.best.${scenario}.${mode}` };
 
 /** Storage can be blocked (private browsing, settings); the game carries on without it. */
 function read(store: Store, key: string): string | null {
