@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LANES } from '../engine/types';
-import type { CloudEntry, Concept, Content, Joke, Mapping, NeedContent, RawContent, ScenarioContent, WaveContent } from './model';
+import { USERS, type CloudEntry, type Concept, type Content, type EdgeContent, type Joke, type Mapping, type NeedContent, type RawContent, type ScenarioContent, type WaveContent } from './model';
 
 /** Validation for the content files, run by the tests and scripts in Node. The game itself uses model.ts and never loads zod. */
 
@@ -55,8 +55,25 @@ const waveSchema = z
   })
   .strict();
 
+/** An arrow between two parts once both are on the board. `users` is the fixed Users box. */
+const edgeSchema = z
+  .object({
+    from: text,
+    to: text,
+    /** Hidden once any of these is placed. */
+    unless: z.array(text).optional(),
+  })
+  .strict();
+
 const scenarioSchema = z
-  .object({ id: text, title: text, brief: text, waves: z.array(waveSchema).min(1), askNext: z.array(text).min(1) })
+  .object({
+    id: text,
+    title: text,
+    brief: text,
+    waves: z.array(waveSchema).min(1),
+    askNext: z.array(text).min(1),
+    edges: z.array(edgeSchema),
+  })
   .strict();
 
 /** True when two types are the same both ways. */
@@ -71,6 +88,7 @@ export type SchemasMatchModel = [
   Assert<Same<z.infer<typeof jokeSchema>, Joke>>,
   Assert<Same<z.infer<typeof needSchema>, NeedContent>>,
   Assert<Same<z.infer<typeof waveSchema>, WaveContent>>,
+  Assert<Same<z.infer<typeof edgeSchema>, EdgeContent>>,
   Assert<Same<z.infer<typeof scenarioSchema>, ScenarioContent>>,
 ];
 
@@ -97,6 +115,16 @@ export function parseContent(raw: RawContent): Content {
       const refs = [...w.needs.flatMap((n) => [n.concept, ...n.alsoAccepted.map((a) => a.concept)]), ...w.decoys.map((d) => d.concept)];
       for (const ref of refs) if (!concepts.has(ref)) problems.push(`${s.id} wave ${i + 1}: unknown concept "${ref}"`);
     });
+    // Arrows join the primary needs only: an alternative is drawn in its need's place, so each edge is written once.
+    const needs = new Set(s.waves.flatMap((w) => w.needs.map((n) => n.concept)));
+    for (const e of s.edges) {
+      const edge = `${s.id}: edge ${e.from}→${e.to}`;
+      for (const end of [e.from, e.to]) {
+        if (end !== USERS && !needs.has(end)) problems.push(`${edge}: "${end}" is not users or a need of this scenario`);
+      }
+      if (e.from === e.to) problems.push(`${edge}: goes from a part to itself`);
+      for (const u of e.unless ?? []) if (!needs.has(u)) problems.push(`${edge}: unless "${u}" is not a need of this scenario`);
+    }
   }
   if (problems.length > 0) throw new Error(`Content problems:\n${problems.join('\n')}`);
   return { concepts, jokes: file.jokes, scenarios };

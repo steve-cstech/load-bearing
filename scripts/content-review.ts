@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rawContent } from '../src/content/raw';
 import { parseContent } from '../src/content/schema';
-import type { Concept } from '../src/content/model';
+import { USERS, type Concept } from '../src/content/model';
 import { CLOUDS, type Cloud } from '../src/engine/types';
 
 /** Validated here too, so a script run straight after an edit reports a broken file clearly. */
@@ -36,7 +36,7 @@ function cloudCell(c: Concept, cloud: Cloud): string {
   return `**${cell(m.short)}**: [${cell(m.name)}](${m.docs})${evidence}, checked ${m.checked}${note}`;
 }
 
-const name = (id: string) => content.concepts.get(id)?.name ?? id;
+const name = (id: string) => (id === USERS ? 'Users' : (content.concepts.get(id)?.name ?? id));
 const lines: string[] = [];
 const out = (s = '') => lines.push(s);
 
@@ -58,7 +58,7 @@ for (const s of content.scenarios) {
     out();
     out(`> ${w.interviewer}`);
     out();
-    out('| | Concept | Lane | Reason |');
+    out('| | Concept | Zone | Reason |');
     out('|---|---|---|---|');
     for (const n of w.needs) {
       out(`| ✓ needed | ${name(n.concept)} | ${content.concepts.get(n.concept)?.lane} | ${cell(n.reason)} |`);
@@ -69,6 +69,13 @@ for (const s of content.scenarios) {
   });
   out('*Ask next:*');
   for (const q of s.askNext) out(`- ${q}`);
+  out();
+
+  out(`*Arrows (${s.edges.length}), drawn once both ends are on the board:*`);
+  out();
+  out('| From | To | Hidden once placed |');
+  out('|---|---|---|');
+  for (const e of s.edges) out(`| ${name(e.from)} | ${name(e.to)} | ${(e.unless ?? []).map(name).join(', ')} |`);
   out();
 
   const shared: string[] = [];
@@ -90,7 +97,7 @@ for (const s of content.scenarios) {
 
 out('## Concepts and cloud names');
 out();
-out('| Concept | Lane | Tile | Description | AWS | Azure | Google Cloud |');
+out('| Concept | Zone | Part | Description | AWS | Azure | Google Cloud |');
 out('|---|---|---|---|---|---|---|');
 for (const c of content.concepts.values()) {
   out(`| ${c.name} | ${c.lane} | ${c.tile} | ${cell(c.description)} | ${CLOUDS.map((cloud) => cloudCell(c, cloud)).join(' | ')} |`);

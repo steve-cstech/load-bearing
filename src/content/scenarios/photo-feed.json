@@ -64,5 +64,22 @@
   "askNext": [
     "Fan-out on write or on read: where’s the cut-off, and how would you pick it?",
     "How would you rank the feed instead of showing it newest first?"
+  ],
+  "edges": [
+    { "from": "users", "to": "load-balancer" },
+    { "from": "load-balancer", "to": "app-service" },
+    { "from": "app-service", "to": "relational-db" },
+    { "from": "app-service", "to": "object-storage" },
+    { "from": "users", "to": "cdn" },
+    { "from": "cdn", "to": "object-storage" },
+    { "from": "app-service", "to": "cache" },
+    { "from": "relational-db", "to": "read-replica" },
+    { "from": "app-service", "to": "read-replica" },
+    { "from": "app-service", "to": "message-queue" },
+    { "from": "message-queue", "to": "fan-out-workers" },
+    { "from": "fan-out-workers", "to": "cache" },
+    { "from": "app-service", "to": "hybrid-fan-out" },
+    { "from": "hybrid-fan-out", "to": "cache" },
+    { "from": "app-service", "to": "search-index" }
   ]
 }

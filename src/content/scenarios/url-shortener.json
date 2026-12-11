@@ -63,5 +63,20 @@
   "askNext": [
     "If the CDN answers the redirect, how do clicks still get counted?",
     "How would you let people choose their own short code without clashes?"
+  ],
+  "edges": [
+    { "from": "users", "to": "load-balancer", "unless": ["rate-limiter", "cdn"] },
+    { "from": "users", "to": "rate-limiter", "unless": ["cdn"] },
+    { "from": "users", "to": "cdn" },
+    { "from": "cdn", "to": "rate-limiter" },
+    { "from": "cdn", "to": "load-balancer", "unless": ["rate-limiter"] },
+    { "from": "rate-limiter", "to": "load-balancer" },
+    { "from": "load-balancer", "to": "app-service" },
+    { "from": "app-service", "to": "id-generator" },
+    { "from": "app-service", "to": "cache" },
+    { "from": "app-service", "to": "key-value-db" },
+    { "from": "app-service", "to": "event-stream" },
+    { "from": "event-stream", "to": "data-warehouse" },
+    { "from": "key-value-db", "to": "multi-region-db" }
   ]
 }

@@ -55,12 +55,25 @@ export interface WaveContent {
   decoys: Reasoned[];
 }
 
+/** The fixed Users box at the start of the board, which an edge can start or end at. */
+export const USERS = 'users';
+
+/** An arrow between two parts once both are on the board. `users` is the fixed Users box. */
+export interface EdgeContent {
+  from: string;
+  to: string;
+  /** Hidden once any of these is placed. */
+  unless?: string[];
+}
+
 export interface ScenarioContent {
   id: string;
   title: string;
   brief: string;
   waves: WaveContent[];
   askNext: string[];
+  /** Each arrow written once, between primary needs (not their alternatives) or `users`. */
+  edges: EdgeContent[];
 }
 
 export interface RawContent {
