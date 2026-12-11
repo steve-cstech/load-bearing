@@ -5,7 +5,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { rawContent } from '../src/content';
+import { rawContent } from '../src/content/raw';
 import { parseContent } from '../src/content/schema';
 import { CLOUDS, type Cloud } from '../src/engine/types';
 
