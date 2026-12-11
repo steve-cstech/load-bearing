@@ -64,5 +64,19 @@
   "askNext": [
     "How do you keep messages in order within a group?",
     "How would you show \"read by 3 people\" without a write for every reader?"
+  ],
+  "edges": [
+    { "from": "users", "to": "websocket-gateway" },
+    { "from": "websocket-gateway", "to": "app-service" },
+    { "from": "app-service", "to": "wide-column-db" },
+    { "from": "app-service", "to": "cache" },
+    { "from": "app-service", "to": "pub-sub" },
+    { "from": "pub-sub", "to": "websocket-gateway" },
+    { "from": "app-service", "to": "message-queue" },
+    { "from": "message-queue", "to": "push-notifications" },
+    { "from": "push-notifications", "to": "users" },
+    { "from": "app-service", "to": "object-storage" },
+    { "from": "users", "to": "cdn" },
+    { "from": "cdn", "to": "object-storage" }
   ]
 }

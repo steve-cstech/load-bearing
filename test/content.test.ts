@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { content, rawContent } from '../src/content';
-import { assembleContent, toCatalogue, toEngineScenario, wrapLines, type RawContent } from '../src/content/model';
+import { assembleContent, toCatalogue, toEngineScenario, USERS, wrapLines, type RawContent } from '../src/content/model';
 import { parseContent } from '../src/content/schema';
-import { classify, newRound, step, type Action, type GameState } from '../src/engine/engine';
+import { classify, newGame, step, type Action, type GameState } from '../src/engine/game';
 import { CLOUDS, LANES, type Cloud, type Mode } from '../src/engine/types';
 
 const MODES: Mode[] = ['aws', 'azure', 'gcp', 'any'];
@@ -38,8 +38,17 @@ function minimal(): RawContent {
           },
         ],
         askNext: ['What next?'],
+        edges: [{ from: 'users', to: 'object-storage' }],
       },
     ],
+  };
+}
+
+/** The first scenario, typed just enough to edit its needs and edges. */
+function scenarioOf(raw: RawContent) {
+  return raw.scenarios[0] as {
+    waves: { needs: { alsoAccepted: { concept: string; reason: string }[] }[] }[];
+    edges: { from: string; to: string; unless?: string[] }[];
   };
 }
 
@@ -67,6 +76,33 @@ describe('parseContent', () => {
     const raw = minimal();
     (raw.concepts as { concepts: { clouds: Record<string, unknown> }[] }).concepts[0].clouds.azure = { none: '' };
     expect(() => parseContent(raw)).toThrow();
+  });
+
+  it('rejects an edge to a concept that is not in the scenario', () => {
+    const raw = minimal();
+    scenarioOf(raw).edges.push({ from: 'users', to: 'nosuch' });
+    expect(() => parseContent(raw)).toThrow(/edge users→nosuch/);
+  });
+
+  it('rejects an edge to an accepted alternative rather than the need itself', () => {
+    const raw = minimal();
+    const file = raw.concepts as { concepts: { id: string }[] };
+    file.concepts.push({ ...file.concepts[0], id: 'file-store' });
+    scenarioOf(raw).waves[0].needs[0].alsoAccepted.push({ concept: 'file-store', reason: 'Also files.' });
+    scenarioOf(raw).edges.push({ from: 'users', to: 'file-store' });
+    expect(() => parseContent(raw)).toThrow(/edge users→file-store/);
+  });
+
+  it('rejects an edge hidden by a concept that is not a need', () => {
+    const raw = minimal();
+    scenarioOf(raw).edges[0].unless = ['blockchain'];
+    expect(() => parseContent(raw)).toThrow(/edge users→object-storage: unless "blockchain"/);
+  });
+
+  it('rejects an edge from a part to itself', () => {
+    const raw = minimal();
+    scenarioOf(raw).edges.push({ from: 'object-storage', to: 'object-storage' });
+    expect(() => parseContent(raw)).toThrow(/edge object-storage→object-storage/);
   });
 
   it('turns content into the engine’s catalogue, with no name where a cloud has no service', () => {
@@ -172,6 +208,14 @@ describe('the shipped content', () => {
     }
   });
 
+  it('connects every needed part with at least one arrow', () => {
+    for (const s of content.scenarios) {
+      const ends = new Set(s.edges.flatMap((e) => [e.from, e.to]));
+      expect(ends.has(USERS), s.id).toBe(true);
+      for (const w of s.waves) for (const n of w.needs) expect(ends.has(n.concept), `${s.id}: ${n.concept}`).toBe(true);
+    }
+  });
+
   it('keeps every lane label in the engine’s lane list', () => {
     for (const c of [...concepts, ...content.jokes]) expect(LANES).toContain(c.lane);
   });
@@ -181,38 +225,39 @@ describe('the shipped content', () => {
     const rounds = content.scenarios.flatMap((s) =>
       MODES.flatMap((mode) => Array.from({ length: 200 }, (_, i) => ({ s, mode, seed: i + 1 }))),
     );
+    const start = (s: (typeof content.scenarios)[number], mode: Mode, seed: number, timed: boolean) =>
+      newGame({ scenario: toEngineScenario(s), catalogue, mode, seed, timed });
 
-    function play(state: GameState, policy: (s: GameState) => Action[]): GameState {
+    function play(state: GameState, policy: (s: GameState) => Action): GameState {
       for (let i = 0; i < 5000 && state.phase !== 'over'; i++) {
-        for (const a of state.phase === 'between' ? [{ type: 'continue' } as Action] : policy(state)) state = step(state, a).state;
+        state = step(state, state.phase === 'between' ? { type: 'continue' } : policy(state)).state;
       }
       return state;
     }
 
-    it('clears every wave without debt with perfect play', () => {
-      const perfect = (s: GameState): Action[] => {
-        const t = s.falling!.tile;
-        if (classify(s, t) !== 'needed') return [{ type: 'bin' }];
-        return [{ type: 'moveTo', lane: LANES.indexOf(catalogue.concepts[t.concept].lane) }, { type: 'drop' }];
+    it('clears every wave with no mistakes with perfect play', () => {
+      const perfect = (s: GameState): Action => {
+        const t = s.tray.find((x) => classify(s, x) === 'needed');
+        if (!t) throw new Error(`nothing needed in the tray in wave ${s.wave + 1}`);
+        return { type: 'place', uid: t.uid, zone: catalogue.concepts[t.concept].lane };
       };
       for (const { s, mode, seed } of rounds) {
-        const end = play(newRound({ scenario: toEngineScenario(s), catalogue, mode, seed }), perfect);
+        const end = play(start(s, mode, seed, false), perfect);
         expect(end.result, `${s.id} ${mode} ${seed}`).toBe('offer');
-        expect(end.waves.every((w) => w.debt === 0)).toBe(true);
+        expect(end.waves.every((w) => w.mistakes === 0)).toBe(true);
       }
     });
 
-    it('always ends within the tile budget, for a bot that bins everything and one that plays at random', () => {
+    it('always ends: a random player untimed, and a player who does nothing timed', () => {
       for (const { s, mode, seed } of rounds) {
-        const start = newRound({ scenario: toEngineScenario(s), catalogue, mode, seed });
-        expect(play(start, () => [{ type: 'bin' }]).result).toBe('deadline');
         let choice = seed;
-        const random = (): Action[] => {
+        const random = (g: GameState): Action => {
           choice = (choice * 1103515245 + 12345) % 2147483648;
-          const pick = choice % 6;
-          return pick === 5 ? [{ type: 'bin' }] : [{ type: 'moveTo', lane: pick % 4 }, { type: 'drop' }];
+          const pick = Math.floor(choice / 65536);
+          return { type: 'place', uid: g.tray[pick % g.tray.length].uid, zone: LANES[Math.floor(pick / g.tray.length) % 4] };
         };
-        expect(play(start, random).phase).toBe('over');
+        expect(play(start(s, mode, seed, false), random).phase, `${s.id} ${mode} ${seed}`).toBe('over');
+        expect(play(start(s, mode, seed, true), () => ({ type: 'tick', ms: 1000 })).result, `${s.id} ${mode} ${seed}`).toBe('timeout');
       }
     });
   });
