@@ -1,6 +1,6 @@
 import './styles.css';
 import { content } from './content';
-import { toCatalogue, toEngineScenario, type ScenarioContent } from './content/schema';
+import { toCatalogue, toEngineScenario, type ScenarioContent } from './content/model';
 import { newRound, rowInterval, step, type Action, type GameEvent, type GameState, type Result } from './engine/engine';
 import { utcDate } from './engine/rng';
 import { shareText } from './engine/scoring';

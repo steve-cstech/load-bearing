@@ -1,4 +1,4 @@
-import type { Content, ScenarioContent } from '../content/schema';
+import type { Content, ScenarioContent } from '../content/model';
 import type { GameState, Result } from '../engine/engine';
 import { formatPoints, waveGrades, type Grade } from '../engine/scoring';
 import { CLOUDS, LANES, type Lane, type Mode } from '../engine/types';

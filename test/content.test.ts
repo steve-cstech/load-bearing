@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { content } from '../src/content';
-import { parseContent, toCatalogue, toEngineScenario, wrapLines, type RawContent } from '../src/content/schema';
+import { content, rawContent } from '../src/content';
+import { assembleContent, toCatalogue, toEngineScenario, wrapLines, type RawContent } from '../src/content/model';
+import { parseContent } from '../src/content/schema';
 import { classify, newRound, step, type Action, type GameState } from '../src/engine/engine';
 import { CLOUDS, LANES, type Cloud, type Mode } from '../src/engine/types';
 
@@ -73,6 +74,19 @@ describe('parseContent', () => {
     expect(catalogue.concepts['object-storage']).toEqual({ lane: 'data', names: { aws: 'S3', azure: null, gcp: null } });
     expect(catalogue.concepts.blockchain).toEqual({ lane: 'data', names: { aws: null, azure: null, gcp: null } });
     expect(catalogue.jokes).toEqual(['blockchain']);
+  });
+});
+
+describe('assembleContent', () => {
+  it('builds exactly what parseContent validates from the shipped files, so the game can skip zod', () => {
+    expect(content).toEqual(parseContent(rawContent));
+  });
+
+  it('fills in a missing alsoAccepted the way the schema does', () => {
+    const raw = minimal();
+    delete (raw.scenarios[0] as { waves: { needs: { alsoAccepted?: unknown }[] }[] }).waves[0].needs[0].alsoAccepted;
+    expect(assembleContent(raw)).toEqual(parseContent(raw));
+    expect(assembleContent(raw).scenarios[0].waves[0].needs[0].alsoAccepted).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Content } from '../content/schema';
+import type { Content } from '../content/model';
 import type { Cell, GameState } from '../engine/engine';
 import { LANE_HEIGHT, LANES, type Lane, type Mode, type Tile } from '../engine/types';
 import { h } from './dom';

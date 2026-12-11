@@ -1,4 +1,4 @@
-import type { Content, ScenarioContent } from '../content/schema';
+import type { Content, ScenarioContent } from '../content/model';
 import type { Decision, Result } from '../engine/engine';
 import type { Cloud, Lane, Mode, Tile } from '../engine/types';
 
