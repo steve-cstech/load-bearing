@@ -14,10 +14,7 @@
   --async: #8a4fd3;
   --good: #1f7a4d;
   --bad: #b3261e;
-  --debt: #8b8f96;
   --focus: #2f6fde;
-  /* Rows and tile type follow the reader's text size up to 150%; past that, names would no longer fit a lane. */
-  --row: min(3.5rem, 84px);
   --radius: 6px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.45;
@@ -39,7 +36,6 @@
     --async: #b892f0;
     --good: #5cc596;
     --bad: #ff8a80;
-    --debt: #8b8f96;
     --focus: #7aa7f5;
   }
 }
@@ -274,9 +270,18 @@ label.check {
   font-variant-numeric: tabular-nums;
 }
 
-.hud-left {
+.hud-placed {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.hud-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-time.low {
+  color: var(--bad);
 }
 
 .icon-button {
@@ -287,172 +292,243 @@ label.check {
 
 .play {
   display: grid;
-  grid-template-columns: minmax(0, 620px) minmax(220px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
   gap: 20px;
   align-items: start;
 }
 
-.lane-heads {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  font-size: 0.8rem;
-  font-weight: 600;
+.zone-edge {
+  --zone-colour: var(--edge);
+}
+.zone-services {
+  --zone-colour: var(--services);
+}
+.zone-data {
+  --zone-colour: var(--data);
+}
+.zone-async {
+  --zone-colour: var(--async);
 }
 
-.lane-head {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 0 6px 4px;
-  color: var(--lane-colour);
-}
-
-.lane-head .count {
-  margin-left: auto;
-  font-weight: 400;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.lane-head.full .count {
-  color: var(--bad);
-  font-weight: 700;
-}
-
-.lane-edge {
-  --lane-colour: var(--edge);
-}
-.lane-services {
-  --lane-colour: var(--services);
-}
-.lane-data {
-  --lane-colour: var(--data);
-}
-.lane-async {
-  --lane-colour: var(--async);
-}
-
+/* Phones: Users, then the four zones, as five rows. */
 .board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px;
   border: 1.5px solid var(--ink);
   border-radius: 10px;
   background: color-mix(in srgb, var(--surface) 70%, transparent);
-  overflow: hidden;
 }
 
-.field {
+.users {
   position: relative;
-  height: calc(var(--row) * 6);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.lane {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--lane) * 25%);
-  width: 25%;
-  border-left: 1px dashed var(--line);
-  cursor: pointer;
-}
-
-.lane:first-child {
-  border-left: none;
-}
-
-.slot,
-.ghost {
-  position: absolute;
-  left: calc(var(--lane) * 25%);
-  top: calc(var(--r) * var(--row));
-  width: 25%;
-  height: var(--row);
-  padding: 3px;
-  transition:
-    left 90ms ease-out,
-    top 110ms ease-out;
-}
-
-.ghost {
-  border: 1.5px dashed var(--line);
-  border-radius: var(--radius);
-  margin: 3px;
-  width: calc(25% - 6px);
-  height: calc(var(--row) - 6px);
-  pointer-events: none;
-}
-
-.slot.appearing {
-  transition: none;
-}
-
-.tile {
-  height: 100%;
+  z-index: 2;
+  justify-self: start;
+  align-self: start;
+  padding: 8px 14px;
   border: 1.5px solid var(--ink);
   border-radius: var(--radius);
   background: var(--surface);
-  padding: 2px 6px;
+  font-weight: 650;
+}
+
+.zone {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 48px;
+  margin: 0;
+  padding: 6px;
+  border: 1.5px dashed color-mix(in srgb, var(--zone-colour) 55%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--zone-colour) 5%, transparent);
+  color: var(--ink);
+  text-align: left;
+  cursor: default;
+}
+
+/* A zone is disabled only while nothing is picked up: it should still look like part of the board. */
+.zone:disabled {
+  opacity: 1;
+}
+
+.zone:hover {
+  box-shadow: none;
+}
+
+.holding .zone {
+  border-style: solid;
+  cursor: pointer;
+}
+
+.holding .zone:hover,
+.zone.over,
+.zone:focus-visible {
+  background: color-mix(in srgb, var(--zone-colour) 16%, transparent);
+}
+
+.zone-head {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  width: 6.5rem;
+  min-height: 32px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--zone-colour);
+}
+
+/* Gaps wide enough for an arrow between two parts in the same zone. */
+.zone-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Wider screens: Users, then the four zones, as five columns. */
+@media (min-width: 720px) {
+  .board {
+    grid-template-columns: minmax(64px, 0.55fr) repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    min-height: 300px;
+  }
+  .users {
+    justify-self: stretch;
+    margin-top: 40px;
+    text-align: center;
+  }
+  .zone {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .zone-head {
+    width: auto;
+  }
+  .zone-parts {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+}
+
+.arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
 }
 
-.tile .big {
+.arrows path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.arrows marker path {
+  fill: var(--muted);
+  stroke: none;
+}
+
+/* A part, drawn like a box on an architecture diagram. */
+.part {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+}
+
+.part .big {
   font-weight: 650;
   font-size: min(0.875rem, 21px);
   line-height: 1.1;
 }
 
-.tile .small {
+.part .small {
   font-size: min(0.6875rem, 16.5px);
   line-height: 1.15;
   color: var(--muted);
-  white-space: nowrap;
 }
 
-.tile .mark {
-  position: absolute;
-  top: 2px;
-  right: 2px;
+.part-placed {
+  border-color: var(--zone-colour);
 }
 
-.tile-falling {
+.tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 68px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1.5px dashed var(--line);
+  border-radius: 10px;
+}
+
+/* Parts take the drag themselves; the page still scrolls from anywhere else. */
+button.part {
+  min-width: 7.5rem;
   box-shadow: 3px 3px 0 var(--line);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.tile-locked {
-  border-color: var(--lane-colour);
+button.part[aria-pressed='true'] {
+  border-width: 3px;
+  padding: 2.5px 6.5px;
+  box-shadow: 3px 3px 0 var(--focus);
 }
 
-.tile-locked .mark {
-  color: var(--lane-colour);
+.part.dragging {
+  opacity: 0.35;
 }
 
-.tile-debt {
-  border-style: dashed;
-  border-color: var(--debt);
-  color: var(--muted);
-  background: repeating-linear-gradient(135deg, var(--surface) 0 6px, color-mix(in srgb, var(--debt) 22%, var(--surface)) 6px 8px);
+.drag-copy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  pointer-events: none;
+  cursor: grabbing;
 }
 
-.tile-debt .mark {
-  color: var(--bad);
+.part.bounce {
+  animation: bounce 420ms ease-out;
 }
 
-.slot.flash .tile {
-  animation: flash 500ms ease-out;
-}
-
-@keyframes flash {
-  from {
-    box-shadow: 0 0 0 4px var(--lane-colour, var(--debt));
+@keyframes bounce {
+  0% {
+    border-color: var(--bad);
   }
-  to {
-    box-shadow: 0 0 0 0 transparent;
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    border-color: var(--bad);
+    transform: translateX(3px);
   }
 }
 
@@ -471,20 +547,6 @@ label.check {
   border-left-color: var(--bad);
 }
 
-.controls {
-  display: grid;
-  grid-template-columns: 56px 1fr 1fr 56px;
-  gap: 8px;
-}
-
-.control {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-weight: 600;
-}
-
 .design {
   background: var(--surface);
   border: 1.5px solid var(--line);
@@ -497,16 +559,16 @@ label.check {
   font-size: 1rem;
 }
 
-.design-lane h3 {
+.design-zone h3 {
   font-size: 0.85rem;
   margin: 10px 0 2px;
-  color: var(--lane-colour);
+  color: var(--zone-colour, var(--ink));
   display: flex;
   gap: 4px;
   align-items: center;
 }
 
-.design-lane ul {
+.design-zone ul {
   margin: 0;
   padding-left: 22px;
   font-size: 0.9rem;
@@ -687,12 +749,13 @@ label.check {
 }
 
 .gallery-slot {
-  width: 90px;
-  height: 48px;
-  padding: 3px;
+  display: flex;
+  width: 7.5rem;
 }
 
-/* Phones: four lanes still side by side, so tiles get smaller type and wrap names onto two lines. */
+.gallery-slot .part {
+  flex: 1;
+}
 
 @media (max-width: 760px) {
   .play {
@@ -701,36 +764,8 @@ label.check {
 }
 
 @media (max-width: 480px) {
-  :root {
-    --row: 48px;
-  }
   main {
     padding: 0 8px 16px;
-  }
-  /* Lanes are (100vw - 19px) / 4 wide here, too narrow for type to grow: it scales with the lanes so names fit down to 340 px screens. */
-  .slot,
-  .gallery-slot {
-    padding: 1px;
-  }
-  .gallery-slot {
-    width: calc((100vw - 19px) / 4);
-    height: var(--row);
-  }
-  .tile {
-    padding: 0 3px;
-    border-width: 1px;
-  }
-  .tile .big {
-    font-size: min(0.75rem, 3vw);
-  }
-  .tile .small {
-    font-size: min(0.625rem, 2.5vw);
-  }
-  .tile .mark {
-    display: none;
-  }
-  .lane-head .name {
-    display: none;
   }
   .final-design {
     grid-template-columns: 1fr;
@@ -744,17 +779,16 @@ label.check {
   main {
     padding: 0 4px 16px;
   }
-  .gallery-slot {
-    width: calc((100vw - 11px) / 4);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slot,
-  .ghost {
-    transition: none;
+  .part.bounce {
+    animation: bounce-still 420ms ease-out;
   }
-  .slot.flash .tile {
-    animation: none;
+  @keyframes bounce-still {
+    0%,
+    80% {
+      border-color: var(--bad);
+    }
   }
 }

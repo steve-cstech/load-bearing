@@ -112,7 +112,7 @@ out();
 out('- Needed later: "Premature: not at this scale yet. Needed in wave N (label)."');
 out('- Another cloud\'s name: "That\'s Azure\'s. This is an AWS round."');
 out('- A second copy: "You already have one."');
-out('- A needed piece in the wrong lane: "Right piece, wrong lane: it belongs in Data."');
+out('- A needed piece in the wrong zone: "Right piece, wrong zone: it belongs in Data."');
 
 mkdirSync('docs/superpowers', { recursive: true });
 writeFileSync(OUT, `${lines.join('\n')}\n`);

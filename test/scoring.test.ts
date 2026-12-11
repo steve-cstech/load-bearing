@@ -2,25 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { formatPoints, shareText, waveGrades } from '../src/engine/scoring';
 
 describe('waveGrades', () => {
-  it('grades by the debt each wave created, with unreached waves last', () => {
+  it('grades by the mistakes made in each wave, with unreached waves last', () => {
     const grades = waveGrades(
       [
-        { debt: 0, result: 'cleared' },
-        { debt: 2, result: 'cleared' },
-        { debt: 3, result: 'cleared' },
-        { debt: 1, result: 'outage' },
+        { mistakes: 0, result: 'cleared' },
+        { mistakes: 2, result: 'cleared' },
+        { mistakes: 3, result: 'cleared' },
+        { mistakes: 1, result: 'timeout' },
       ],
       5,
     );
     expect(grades).toEqual(['clean', 'some', 'heavy', 'boom', 'none']);
   });
 
-  it('grades a missed deadline like an outage', () => {
-    expect(waveGrades([{ debt: 0, result: 'deadline' }], 2)).toEqual(['boom', 'none']);
+  it('grades running out of time as boom, however clean the wave was', () => {
+    expect(waveGrades([{ mistakes: 0, result: 'timeout' }], 2)).toEqual(['boom', 'none']);
   });
 
-  it('counts one debt block as some debt, not clean', () => {
-    expect(waveGrades([{ debt: 1, result: 'cleared' }], 1)).toEqual(['some']);
+  it('counts one mistake as some, not clean', () => {
+    expect(waveGrades([{ mistakes: 1, result: 'cleared' }], 1)).toEqual(['some']);
   });
 });
 
@@ -31,10 +31,10 @@ describe('shareText', () => {
       mode: 'aws',
       scenario: 'URL shortener',
       waves: [
-        { debt: 0, result: 'cleared' },
-        { debt: 1, result: 'cleared' },
-        { debt: 0, result: 'cleared' },
-        { debt: 0, result: 'outage' },
+        { mistakes: 0, result: 'cleared' },
+        { mistakes: 1, result: 'cleared' },
+        { mistakes: 0, result: 'cleared' },
+        { mistakes: 0, result: 'timeout' },
       ],
       totalWaves: 4,
       score: 2450,
@@ -43,7 +43,7 @@ describe('shareText', () => {
   });
 
   it('labels a practice round and each cloud mode', () => {
-    const base = { scenario: 'Group chat', waves: [{ debt: 4, result: 'cleared' as const }], totalWaves: 2, score: 300 };
+    const base = { scenario: 'Group chat', waves: [{ mistakes: 4, result: 'cleared' as const }], totalWaves: 2, score: 300 };
     expect(shareText({ ...base, round: { kind: 'practice' }, mode: 'any' }).split('\n')[0]).toBe('Load Bearing · Practice · Any cloud');
     expect(shareText({ ...base, round: { kind: 'practice' }, mode: 'gcp' }).split('\n')[0]).toBe('Load Bearing · Practice · Google Cloud');
     expect(shareText({ ...base, round: { kind: 'practice' }, mode: 'azure' }).split('\n')[1]).toBe('Group chat 🟥⬜  300 pts');

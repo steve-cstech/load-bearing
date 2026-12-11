@@ -1,16 +1,18 @@
-import type { Content, ScenarioContent } from '../content/model';
-import type { GameState, Result } from '../engine/engine';
+import { USERS, type Content, type ScenarioContent } from '../content/model';
+import { WAVE_MS, placedConcepts, type GameState, type Placement, type Result } from '../engine/game';
 import { formatPoints, waveGrades, type Grade } from '../engine/scoring';
-import { CLOUDS, LANES, type Lane, type Mode } from '../engine/types';
-import { tileEl } from './board';
+import { isNeedMet } from '../engine/tray';
+import { CLOUDS, LANES, type Mode } from '../engine/types';
+import { visibleArrows } from './arrows';
+import { partEl } from './board';
 import { h } from './dom';
 import { icon } from './icons';
 import type { RoundSetup } from './round';
-import { CLOUD_LABEL, LANE_LABEL, MODE_NAME, conceptName, feedback, laneOf, resultHeadline, rightAnswer, tileFace } from './text';
+import { CLOUD_LABEL, MODE_NAME, ZONE_LABEL, conceptName, feedback, resultHeadline, rightAnswer, tileFace } from './text';
 
 const MODES: Mode[] = ['aws', 'azure', 'gcp', 'any'];
 const GRADE_MARK: Record<Grade, string> = { clean: '🟩', some: '🟨', heavy: '🟥', boom: '💥', none: '⬜' };
-const GRADE_WORDS: Record<Grade, string> = { clean: 'clean', some: 'some debt', heavy: 'heavy debt', boom: 'round ended', none: 'not reached' };
+const GRADE_WORDS: Record<Grade, string> = { clean: 'clean', some: '1 or 2 mistakes', heavy: '3 or more mistakes', boom: 'out of time', none: 'not reached' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 2026-12-11 → 11 Dec 2026. */
@@ -40,7 +42,7 @@ export function startScreen(o: StartOptions): HTMLElement {
     h(
       'p',
       { class: 'lede' },
-      'Practise system design interviews by building the architecture. Components fall one at a time: drop each into the right lane, or bin it if it doesn’t belong yet. The interviewer raises the stakes every wave.',
+      'Practise system design interviews by building the architecture. Each wave the interviewer raises the stakes and hands you a tray of parts: put the ones the design needs in the right zone, and leave the rest.',
     ),
     h('h2', { id: 'cloud-heading' }, 'Pick a cloud'),
     h(
@@ -71,7 +73,7 @@ export function startScreen(o: StartOptions): HTMLElement {
         { class: 'panel' },
         h('h2', {}, 'Practice'),
         h('p', {}, h('label', { for: 'scenario' }, 'Scenario '), select),
-        h('p', {}, h('label', { class: 'check' }, untimed, ' Untimed: each tile waits until you place it')),
+        h('p', {}, h('label', { class: 'check' }, untimed, ' No timer: take as long as you like on each wave')),
         h('button', { onclick: () => o.onPractice(select.value, !untimed.checked) }, 'Start practice'),
       ),
     ),
@@ -87,58 +89,81 @@ function howToPlay(): HTMLElement {
     h(
       'ul',
       {},
-      h('li', {}, 'Four lanes: Edge (traffic in), Services (your code), Data (storage) and Async (messages and events).'),
-      h('li', {}, 'A piece this wave needs, dropped in its own lane, locks in. Anything else that lands becomes grey debt that keeps its slot.'),
-      h('li', {}, 'Bin what isn’t needed yet: overkill, the wrong tool, another cloud’s service, or a second copy.'),
-      h('li', {}, 'A wave clears when every piece it needs is in. A clean wave pays off your oldest debt.'),
-      h('li', {}, 'A tile landing in a full lane is an outage. Running out of tiles before the wave clears misses the deadline.'),
-      h('li', {}, 'Keys: ← → or A D to move, ↓ to fall faster, Space to drop, ↑ or B to bin, P or Esc to pause.'),
-      h('li', {}, 'Touch: tap a lane, swipe down to drop, swipe up to bin.'),
+      h('li', {}, 'Users on the left, then four zones: Edge (traffic in), Services (your code), Data (storage) and Async (messages and events).'),
+      h('li', {}, 'Put each part this wave needs in its zone. The wave clears when the last one is in, and arrows show how the parts connect.'),
+      h('li', {}, 'Leave the rest in the tray: overkill, the wrong tool, another cloud’s service, or a second copy.'),
+      h('li', {}, 'A part in the wrong place goes back to the tray and counts as a mistake. A wave with none earns a bonus.'),
+      h('li', {}, 'Each wave has a minute. If time runs out, the round ends.'),
+      h('li', {}, 'Mouse or touch: drag a part into a zone, or tap a part and then a zone.'),
+      h('li', {}, 'Keys: Tab to a part, Enter or Space to pick it up, arrow keys to choose a zone, Enter to place it, Esc to put it back, P to pause.'),
     ),
   );
+}
+
+/** 0:42 */
+function clock(ms: number): string {
+  const secs = Math.ceil(ms / 1000);
+  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 }
 
 export function hud(): { el: HTMLElement; update(state: GameState, scenario: ScenarioContent, setup: RoundSetup): void; pause: HTMLButtonElement } {
   const title = h('span', { class: 'hud-title' });
   const wave = h('span', { class: 'hud-wave' });
   const score = h('span', { class: 'hud-score' });
-  const left = h('span', { class: 'hud-left' });
+  const placed = h('span', { class: 'hud-placed' });
+  const time = h('span', { class: 'hud-time' });
   const pause = h('button', { class: 'icon-button', 'aria-label': 'Pause' }, icon('pause'));
   return {
-    el: h('div', { class: 'hud' }, title, wave, score, left, pause),
+    el: h('div', { class: 'hud' }, title, wave, score, placed, time, pause),
     pause,
     update(state, scenario, setup) {
-      const round = setup.kind === 'daily' ? `Daily #${setup.day}` : setup.timed ? 'Practice' : 'Practice, untimed';
+      const round = setup.kind === 'daily' ? `Daily #${setup.day}` : setup.timed ? 'Practice' : 'Practice, no timer';
       title.textContent = `${scenario.title} · ${MODE_NAME[setup.mode]} · ${round}`;
       const w = Math.min(state.wave, scenario.waves.length - 1);
       wave.textContent = `Wave ${w + 1}/${scenario.waves.length} · ${scenario.waves[w].label}`;
       score.textContent = `${formatPoints(state.score)} pts`;
-      left.textContent = state.phase === 'falling' ? `${state.budget - state.dropped} tiles left` : '';
+      const needs = state.scenario.waves[w].needs;
+      const on = new Set(placedConcepts(state));
+      placed.textContent = `Placed ${needs.filter((n) => isNeedMet(n, on)).length} of ${needs.length}`;
+      // Between waves, the time the next wave will have.
+      const left = state.phase === 'between' ? WAVE_MS : (state.timeLeft ?? WAVE_MS);
+      time.textContent = setup.timed ? clock(left) : '';
+      time.classList.toggle('low', setup.timed && left <= 10_000);
     },
   };
 }
 
-/** The architecture so far, lane by lane. */
-export function designPanel(content: Content, mode: Mode): { el: HTMLElement; update(state: GameState): void } {
+/** The architecture so far, zone by zone, then the arrows between the parts as text. */
+export function designPanel(content: Content, scenario: ScenarioContent, mode: Mode): { el: HTMLElement; update(state: GameState): void } {
   const lists = LANES.map(() => h('ul', {}));
+  const arrows = h('ul', { class: 'design-arrows' });
   const el = h(
     'aside',
     { class: 'design', 'aria-label': 'Your design' },
     h('h2', {}, 'Your design'),
-    ...LANES.map((lane, i) => h('div', { class: `design-lane lane-${lane}` }, h('h3', {}, icon(lane), LANE_LABEL[lane]), lists[i])),
+    ...LANES.map((lane, i) => h('div', { class: `design-zone zone-${lane}` }, h('h3', {}, icon(lane), ZONE_LABEL[lane]), lists[i])),
+    h('div', { class: 'design-zone' }, h('h3', {}, 'Arrows'), arrows),
   );
+  let shown: readonly Placement[] | null = null;
   return {
     el,
     update(state) {
+      if (state.placed === shown) return;
+      shown = state.placed;
       LANES.forEach((lane, i) => {
-        const items = state.design
-          .filter((id) => laneOf(content, id) === lane)
-          .map((id) => {
-            const face = tileFace({ uid: 0, concept: id, from: mode === 'any' ? null : mode }, mode, content);
-            return h('li', {}, face.small === null ? conceptName(content, id) : `${face.big} · ${conceptName(content, id)}`);
+        const items = state.placed
+          .filter((p) => p.zone === lane)
+          .map((p) => {
+            const face = tileFace(p.tile, mode, content);
+            const name = conceptName(content, p.tile.concept);
+            return h('li', {}, face.small === null ? name : `${face.big} · ${name}`);
           });
         lists[i].replaceChildren(...(items.length > 0 ? items : [h('li', { class: 'muted' }, 'Nothing yet')]));
       });
+      // Arrows name each part as its box does: the cloud's short name, or the concept where there is none.
+      const names = new Map([[USERS, 'Users'], ...state.placed.map((p): [string, string] => [p.tile.concept, tileFace(p.tile, mode, content).big])]);
+      const lines = visibleArrows(scenario, placedConcepts(state)).map((a) => h('li', {}, `${names.get(a.from)} → ${names.get(a.to)}`));
+      arrows.replaceChildren(...(lines.length > 0 ? lines : [h('li', { class: 'muted' }, 'None yet')]));
     },
   };
 }
@@ -175,7 +200,6 @@ export interface DebriefOptions {
   setup: RoundSetup;
   state: GameState;
   result: Result;
-  outageLane: Lane | null;
   best: number;
   newBest: boolean;
   streak: number | null;
@@ -212,7 +236,7 @@ export function debrief(o: DebriefOptions): HTMLElement {
   const ctx = { content: o.content, scenario: o.scenario, mode: o.setup.mode };
   const grades = waveGrades(o.state.waves, o.scenario.waves.length);
   const status = h('span', { class: 'share-status', role: 'status' });
-  const placed = [...o.state.design, ...o.state.lanes.flat().filter((c) => c.kind === 'locked').map((c) => c.tile.concept)];
+  const placed = o.state.placed;
 
   const decisions = o.scenario.waves.map((w, wi) => {
     const rows = o.state.log.filter((d) => d.wave === wi);
@@ -226,7 +250,7 @@ export function debrief(o: DebriefOptions): HTMLElement {
         {},
         ...rows.map((d) => {
           const face = tileFace(d.tile, o.setup.mode, o.content);
-          const did = d.lane === null ? 'Binned' : `Dropped in ${LANE_LABEL[d.lane]}`;
+          const did = d.zone === null ? 'Left in the tray' : `Placed in ${ZONE_LABEL[d.zone]}`;
           return h(
             'li',
             { class: d.correct ? 'right' : 'wrong' },
@@ -244,7 +268,7 @@ export function debrief(o: DebriefOptions): HTMLElement {
     'section',
     { class: 'debrief' },
     h('p', { class: 'eyebrow' }, `${o.scenario.title} · ${MODE_NAME[o.setup.mode]} · ${o.setup.kind === 'daily' ? `Daily #${o.setup.day}` : 'Practice'}`),
-    h('h1', {}, resultHeadline(o.result, o.outageLane)),
+    h('h1', {}, resultHeadline(o.result, o.state.wave)),
     h(
       'p',
       { class: 'score-line' },
@@ -280,11 +304,11 @@ export function debrief(o: DebriefOptions): HTMLElement {
       'div',
       { class: 'final-design' },
       ...LANES.map((lane) => {
-        const ids = placed.filter((id) => laneOf(o.content, id) === lane);
+        const ids = placed.filter((p) => p.zone === lane).map((p) => p.tile.concept);
         return h(
           'div',
-          { class: `design-lane lane-${lane}` },
-          h('h3', {}, icon(lane), LANE_LABEL[lane]),
+          { class: `design-zone zone-${lane}` },
+          h('h3', {}, icon(lane), ZONE_LABEL[lane]),
           h(
             'ul',
             {},
@@ -302,20 +326,20 @@ export function debrief(o: DebriefOptions): HTMLElement {
   );
 }
 
-/** Every tile in every mode at phone size, to check that nothing overflows: ?gallery. Not linked from the game. */
+/** Every part in every mode at phone size, to check that nothing overflows: ?gallery. Not linked from the game. */
 export function gallery(content: Content): HTMLElement {
   const ids = [...content.concepts.keys(), ...content.jokes.map((j) => j.id)];
   return h(
     'section',
     { class: 'gallery' },
-    h('h1', {}, 'Tile gallery'),
+    h('h1', {}, 'Part gallery'),
     ...MODES.map((mode) =>
       h(
         'div',
         { class: 'gallery-grid', 'data-mode': mode },
         h('h2', {}, MODE_NAME[mode]),
         ...ids.map((id) =>
-          h('div', { class: 'gallery-slot' }, tileEl({ uid: 0, concept: id, from: mode === 'any' ? null : mode }, mode, content, 'falling')),
+          h('div', { class: 'gallery-slot' }, partEl({ uid: 0, concept: id, from: mode === 'any' ? null : mode }, mode, content, 'gallery')),
         ),
       ),
     ),

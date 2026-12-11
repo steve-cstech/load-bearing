@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
-import type { Decision } from '../src/engine/engine';
+import type { Decision } from '../src/engine/game';
 import { dailySeed } from '../src/engine/rng';
 import type { Tile } from '../src/engine/types';
-import { dragEnd, isDrag, keyAction, ownsKey, roundKey, swipeAction, zoneAt, zoneKey } from '../src/ui/input';
+import { dragEnd, isDrag, ownsKey, roundKey, zoneAt, zoneKey } from '../src/ui/input';
 import { dailyRound, roundFromParams } from '../src/ui/round';
 import { shareOrCopy } from '../src/ui/share';
 import { nextStreak, recordResult, type Store } from '../src/ui/storage';
-import { feedback, resultHeadline, rightAnswer, tileFace } from '../src/ui/text';
+import { feedback, placedText, resultHeadline, rightAnswer, tileFace } from '../src/ui/text';
 
 const shortener = content.scenarios.find((s) => s.id === 'url-shortener')!;
 const ctx = (mode: 'aws' | 'azure' | 'gcp' | 'any' = 'aws') => ({ content, scenario: shortener, mode });
 const t = (concept: string, from: Tile['from'] = 'aws'): Tile => ({ uid: 1, concept, from });
-const d = (tile: Tile, outcome: Decision['outcome'], lane: Decision['lane'], correct: boolean, wave = 0): Decision => ({
+const d = (tile: Tile, outcome: Decision['outcome'], zone: Decision['zone'], correct: boolean, wave = 0): Decision => ({
   wave,
   tile,
   outcome,
-  lane,
+  zone,
   correct,
 });
 
@@ -37,20 +37,20 @@ describe('tileFace', () => {
 });
 
 describe('feedback', () => {
-  it('gives the need’s reason when a piece locks in', () => {
+  it('gives the need’s reason when a part is placed', () => {
     expect(feedback(d(t('id-generator'), 'needed', 'services', true), ctx())).toContain('two servers must never hand out the same one');
   });
 
-  it('gives the alternative’s own reason when an accepted alternative locks in', () => {
+  it('gives the alternative’s own reason when an accepted alternative is placed', () => {
     expect(feedback(d(t('relational-db'), 'needed', 'data', true), ctx())).toContain('one indexed table');
   });
 
-  it('names the right lane for a needed piece in the wrong one', () => {
-    expect(feedback(d(t('key-value-db'), 'needed', 'edge', false), ctx())).toBe('Right piece, wrong lane: Key-value database belongs in Data. It will come back.');
+  it('names the right zone for a needed part in the wrong one', () => {
+    expect(feedback(d(t('key-value-db'), 'needed', 'edge', false), ctx())).toBe('Right piece, wrong zone: Key-value database belongs in Data.');
   });
 
-  it('says a binned needed piece was needed now, and comes back', () => {
-    expect(feedback(d(t('cache'), 'needed', null, false, 1), ctx())).toMatch(/^Cache was needed now: .+ It will come back\.$/);
+  it('says a needed part still in the tray when time ran out was needed, and why', () => {
+    expect(feedback(d(t('cache'), 'needed', null, false, 1), ctx())).toMatch(/^Cache was needed: [^.]+\.$/);
   });
 
   it('points a premature piece at the wave that needs it', () => {
@@ -76,16 +76,21 @@ describe('feedback', () => {
   });
 });
 
-describe('rightAnswer and resultHeadline', () => {
-  it('gives the lane for a needed piece and Bin for anything else', () => {
-    expect(rightAnswer(d(t('cache'), 'needed', null, false), content)).toBe('Data lane');
-    expect(rightAnswer(d(t('kubernetes'), 'decoy', 'services', false), content)).toBe('Bin');
+describe('placedText, rightAnswer and resultHeadline', () => {
+  it('says where a placed part went and why it is needed', () => {
+    expect(placedText(d(t('id-generator'), 'needed', 'services', true), ctx())).toMatch(
+      /^ID generator placed in Services\. .*two servers must never hand out the same one/,
+    );
+  });
+
+  it('gives the zone for a needed part and Leave it in the tray for anything else', () => {
+    expect(rightAnswer(d(t('cache'), 'needed', null, false), content)).toBe('Data zone');
+    expect(rightAnswer(d(t('kubernetes'), 'decoy', 'services', false), content)).toBe('Leave it in the tray');
   });
 
   it('words each ending', () => {
-    expect(resultHeadline('offer', null)).toBe('Offer made');
-    expect(resultHeadline('outage', 'data')).toBe('Outage in Data');
-    expect(resultHeadline('deadline', null)).toBe('Missed the deadline');
+    expect(resultHeadline('offer', 3)).toBe('Offer made');
+    expect(resultHeadline('timeout', 1)).toBe('Out of time in wave 2');
   });
 });
 
@@ -149,6 +154,14 @@ describe('storage', () => {
     expect(recordResult(store, practice, 100)).toEqual({ best: 100, newBest: true, streak: null });
   });
 
+  it('keeps best scores under lb2.best, apart from the falling game’s', () => {
+    const store = memory();
+    store.data.set('lb.best.url-shortener.aws', '5000');
+    const practice = { kind: 'practice' as const, scenario: 'url-shortener', mode: 'aws' as const, seed: 1, timed: true };
+    expect(recordResult(store, practice, 300)).toEqual({ best: 300, newBest: true, streak: null });
+    expect(store.data.get('lb2.best.url-shortener.aws')).toBe('300');
+  });
+
   it('keeps playing when storage is blocked', () => {
     const broken: Store = {
       getItem: () => {
@@ -164,24 +177,6 @@ describe('storage', () => {
 });
 
 describe('input', () => {
-  it('maps the keys in the plan to actions', () => {
-    expect(keyAction('ArrowLeft')).toEqual({ type: 'left' });
-    expect(keyAction('d')).toEqual({ type: 'right' });
-    expect(keyAction('ArrowDown')).toEqual({ type: 'tick' });
-    expect(keyAction(' ')).toEqual({ type: 'drop' });
-    expect(keyAction('ArrowUp')).toEqual({ type: 'bin' });
-    expect(keyAction('B')).toEqual({ type: 'bin' });
-    expect(keyAction('Escape')).toBe('pause');
-    expect(keyAction('x')).toBeNull();
-  });
-
-  it('reads a mostly vertical swipe of 40 px or more as drop (down) or bin (up)', () => {
-    expect(swipeAction(5, 60)).toBe('drop');
-    expect(swipeAction(-8, -45)).toBe('bin');
-    expect(swipeAction(5, 30)).toBeNull();
-    expect(swipeAction(80, 50)).toBeNull();
-  });
-
   const card = { gameControl: false, keyboardFocus: false };
   const clicked = { gameControl: true, keyboardFocus: false };
   const tabbed = { gameControl: true, keyboardFocus: true };
