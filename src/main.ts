@@ -143,8 +143,8 @@ function play(setup: RoundSetup): void {
     } else {
       overlay.replaceChildren();
       setBackgroundInert(false);
-      last = performance.now();
       acc = 0;
+      startLoop();
       announce('Resumed.');
     }
   }
@@ -155,6 +155,7 @@ function play(setup: RoundSetup): void {
         case 'wave-started':
           overlay.replaceChildren();
           setBackgroundInert(false);
+          startLoop();
           break;
         case 'spawned': {
           acc = 0;
@@ -257,22 +258,32 @@ function play(setup: RoundSetup): void {
     if (document.hidden) setPaused(true);
   }
 
+  /** The clock only runs while a timed wave is falling, so a paused, untimed or finished round costs no frames. */
+  function running(): boolean {
+    return setup.timed && !paused && !ended && state.phase === 'falling';
+  }
+
+  function startLoop(): void {
+    last = performance.now();
+    if (frame === 0 && running()) frame = requestAnimationFrame(loop);
+  }
+
   function loop(now: number): void {
-    frame = requestAnimationFrame(loop);
-    const dt = Math.min(now - last, 250);
+    frame = 0;
+    if (!running()) return;
+    acc += Math.min(now - last, 250);
     last = now;
-    if (!setup.timed || paused || ended || state.phase !== 'falling') return;
-    acc += dt;
     const interval = rowInterval(state.wave) * (reducedMotion.matches ? REDUCED_MOTION_SLOWER : 1);
-    while (acc >= interval && state.phase === 'falling' && !ended) {
+    while (acc >= interval && running()) {
       acc -= interval;
       dispatch({ type: 'tick' });
     }
+    if (frame === 0 && running()) frame = requestAnimationFrame(loop);
   }
 
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onVisibility);
-  frame = requestAnimationFrame(loop);
+  startLoop();
   stopRound = () => {
     cancelAnimationFrame(frame);
     window.clearTimeout(endTimer);
