@@ -390,7 +390,6 @@ label.check {
 .tile {
   height: 100%;
   border: 1.5px solid var(--ink);
-  border-left-width: 4px;
   border-radius: var(--radius);
   background: var(--surface);
   padding: 2px 6px;
@@ -713,7 +712,6 @@ label.check {
   .tile {
     padding: 0 3px;
     border-width: 1px;
-    border-left-width: 3px;
   }
   .tile .big {
     font-size: min(0.75rem, 3vw);
