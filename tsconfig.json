@@ -22,6 +22,7 @@
     "test"
   ],
   "exclude": [
-    "test/check-links.test.ts"
+    "test/check-links.test.ts",
+    "test/validate-content.test.ts"
   ]
 }
