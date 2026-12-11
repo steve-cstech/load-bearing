@@ -1,0 +1,7 @@
+node_modules
+dist
+.cache/
+
+# Private working notes, kept local only
+docs/HANDOVER.md
+docs/superpowers/
