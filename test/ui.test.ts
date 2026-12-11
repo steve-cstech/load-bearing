@@ -3,7 +3,7 @@ import { content } from '../src/content';
 import type { Decision } from '../src/engine/engine';
 import { dailySeed } from '../src/engine/rng';
 import type { Tile } from '../src/engine/types';
-import { keyAction, ownsKey, swipeAction } from '../src/ui/input';
+import { dragEnd, isDrag, keyAction, ownsKey, roundKey, swipeAction, zoneAt, zoneKey } from '../src/ui/input';
 import { dailyRound, roundFromParams } from '../src/ui/round';
 import { shareOrCopy } from '../src/ui/share';
 import { nextStreak, recordResult, type Store } from '../src/ui/storage';
@@ -235,5 +235,53 @@ describe('shareOrCopy', () => {
     };
     expect(await shareOrCopy('hi', flaky, true)).toBe('copied');
     expect(await shareOrCopy('hi', {}, false)).toBe('failed');
+  });
+});
+
+describe('drag, tap and key helpers', () => {
+  const zones = [
+    { zone: 'edge' as const, rect: { left: 0, top: 0, right: 100, bottom: 50 } },
+    { zone: 'services' as const, rect: { left: 100, top: 0, right: 200, bottom: 50 } },
+  ];
+
+  it('isDrag: 7 px is a tap, 8 px is a drag', () => {
+    expect(isDrag(7, 0)).toBe(false);
+    expect(isDrag(8, 0)).toBe(true);
+    expect(isDrag(6, 6)).toBe(true);
+  });
+
+  it('zoneAt finds the zone under the pointer, including its edge, else null', () => {
+    expect(zoneAt(50, 25, zones)).toBe('edge');
+    expect(zoneAt(0, 0, zones)).toBe('edge');
+    expect(zoneAt(200, 50, zones)).toBe('services');
+    expect(zoneAt(201, 25, zones)).toBeNull();
+    expect(zoneAt(50, 51, zones)).toBeNull();
+  });
+
+  it('dragEnd places on a zone and returns cancel off every zone', () => {
+    expect(dragEnd('data')).toEqual({ type: 'place', zone: 'data' });
+    expect(dragEnd(null)).toEqual({ type: 'cancel' });
+  });
+
+  it('zoneKey moves between zones (clamped), places with Enter or Space, cancels with Escape', () => {
+    expect(zoneKey('ArrowRight', 1)).toEqual({ move: 2 });
+    expect(zoneKey('ArrowDown', 0)).toEqual({ move: 1 });
+    expect(zoneKey('ArrowLeft', 2)).toEqual({ move: 1 });
+    expect(zoneKey('ArrowUp', 2)).toEqual({ move: 1 });
+    expect(zoneKey('ArrowRight', 3)).toEqual({ move: 3 });
+    expect(zoneKey('ArrowDown', 3)).toEqual({ move: 3 });
+    expect(zoneKey('ArrowLeft', 0)).toEqual({ move: 0 });
+    expect(zoneKey('Enter', 1)).toBe('place');
+    expect(zoneKey(' ', 1)).toBe('place');
+    expect(zoneKey('Escape', 1)).toBe('cancel');
+    expect(zoneKey('x', 1)).toBeNull();
+  });
+
+  it('roundKey: Esc cancels a pick-up before it pauses', () => {
+    expect(roundKey('Escape', true)).toBeNull();
+    expect(roundKey('Escape', false)).toBe('pause');
+    expect(roundKey('p', true)).toBe('pause');
+    expect(roundKey('P', false)).toBe('pause');
+    expect(roundKey('x', false)).toBeNull();
   });
 });
