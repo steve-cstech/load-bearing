@@ -68,6 +68,8 @@ export class DesignBoard {
   private drag: Drag | null = null;
   /** A drag just ended, so the click that follows it isn't a tap. */
   private dragged = false;
+  /** The round is over: the tray stays on show but no longer reacts. */
+  private stopped = false;
   private frame = 0;
 
   constructor(
@@ -169,9 +171,17 @@ export class DesignBoard {
       return;
     }
     if (this.held === null) return;
-    this.trayParts.get(this.held)?.focus();
+    // A pause or the end of the round doesn't scroll the page to the tray.
+    this.trayParts.get(this.held)?.focus({ preventScroll: silent });
     this.setHeld(null);
     if (!silent) this.handlers?.announce('Put back in the tray.');
+  }
+
+  /** The round is over: puts back anything picked up, silently, and the tray no longer reacts to taps or drags. */
+  stop(): void {
+    this.cancel({ silent: true });
+    this.stopped = true;
+    for (const el of this.trayParts.values()) el.setAttribute('aria-disabled', 'true');
   }
 
   /** Focus on the first part in the tray: for a keyboard player starting a wave, or after a part leaves the tray. */
@@ -229,6 +239,7 @@ export class DesignBoard {
 
   private listen(part: HTMLButtonElement, tile: Tile): void {
     part.addEventListener('click', (e) => {
+      if (this.stopped) return;
       if (e.detail > 0 && this.dragged) {
         this.dragged = false;
         return;
@@ -237,7 +248,7 @@ export class DesignBoard {
     });
     part.addEventListener('pointerdown', (e) => {
       this.dragged = false;
-      if (!e.isPrimary || e.button !== 0) return;
+      if (this.stopped || !e.isPrimary || e.button !== 0) return;
       this.press = { uid: tile.uid, pointer: e.pointerId, x: e.clientX, y: e.clientY };
       // Captured from the start, so a fast flick off the part's edge still becomes a drag, and the release is heard.
       part.setPointerCapture(e.pointerId);
@@ -265,6 +276,11 @@ export class DesignBoard {
       if (this.press?.pointer !== e.pointerId) return;
       this.press = null;
       if (this.drag) this.endDrag(null);
+    });
+    // The part lost the pointer without a pointerup or pointercancel (the browser took it back): the drag goes back.
+    part.addEventListener('lostpointercapture', (e) => {
+      if (this.press?.pointer === e.pointerId) this.press = null;
+      if (this.drag?.pointer === e.pointerId && this.drag.part === part) this.endDrag(null);
     });
   }
 

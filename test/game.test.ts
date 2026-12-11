@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   classify,
+  clockWarning,
   newGame,
   placedConcepts,
   step,
+  WARN_MS,
   WAVE_MS,
   type Action,
   type GameEvent,
@@ -186,6 +188,19 @@ describe('placing', () => {
     expect(classify(state, { uid: 1, concept: 'kv', from: 'aws' })).toBe('already');
     expect(state.tray).toEqual(s.tray.filter((t) => t.concept !== 'kv' && t.concept !== 'sql'));
   });
+  it('logs each part a placement takes out of the tray as rightly left, with what it was before', () => {
+    const { state: s } = withTile(begin(), 'kv', 'azure');
+    const sql = inTray(s, 'sql');
+    const removed = s.tray.filter((t) => t.uid !== sql.uid && (t.concept === 'kv' || t.concept === 'sql'));
+    expect(removed.length).toBeGreaterThan(1);
+    const { state } = run(s, place(s, sql, 'data'));
+    expect(state.log.slice(s.log.length)).toEqual([
+      { wave: 0, tile: sql, outcome: 'needed', zone: 'data', correct: true },
+      ...removed.map((tile) => ({ wave: 0, tile, outcome: classify(s, tile), zone: null, correct: true })),
+    ]);
+    // Another cloud's copy is that; the same cloud's alternative was an answer too.
+    expect(state.log.find((d) => d.tile.from === 'azure')?.outcome).toBe('wrong-cloud');
+  });
 });
 
 describe('clearing waves', () => {
@@ -201,9 +216,17 @@ describe('clearing waves', () => {
     expect(state.wave).toBe(1);
     expect(state.tray).toEqual([]);
     expect(state.waves).toEqual([{ mistakes: 0, result: 'cleared' }]);
-    const leftoverLog = state.log.filter((d) => d.zone === null);
+    // Every part not placed is logged once as rightly left: the copies and alternatives each placement took out of the
+    // tray, then what was still there when the wave cleared.
+    const placedUids = new Set(['lb', 'api', 'idgen', 'kv'].map((c) => inTray(s, c).uid));
+    const leftLog = state.log.filter((d) => d.zone === null);
+    expect(leftLog.map((d) => d.tile.uid).sort((a, b) => a - b)).toEqual(
+      s.tray.filter((t) => !placedUids.has(t.uid)).map((t) => t.uid).sort((a, b) => a - b),
+    );
+    expect(leftLog.every((d) => d.correct)).toBe(true);
+    const leftoverLog = leftLog.slice(-leftovers.length);
     expect(leftoverLog.map((d) => d.tile)).toEqual(leftovers);
-    expect(leftoverLog.every((d) => d.correct && d.outcome !== 'needed')).toBe(true);
+    expect(leftoverLog.every((d) => d.outcome !== 'needed')).toBe(true);
 
     const lb = inTray(s, 'lb');
     const messy = run(s, place(s, lb, 'data'), ...['lb', 'api', 'idgen', 'kv'].map((c) => place(s, inTray(s, c))));
@@ -237,6 +260,19 @@ describe('the clock', () => {
     expect(events).toEqual([]);
   });
 
+  it('warns once, on the tick that takes a timed wave to 10 seconds left', () => {
+    const s = begin();
+    const at = (ms: number) => ({ ...s, timeLeft: ms });
+    expect(WARN_MS).toBe(10_000);
+    expect(clockWarning(at(10_100), at(10_000))).toBe(true);
+    expect(clockWarning(at(10_100), at(9_000))).toBe(true);
+    expect(clockWarning(at(10_000), at(9_900))).toBe(false);
+    expect(clockWarning(at(20_000), at(10_001))).toBe(false);
+    // Not when the tick ends the wave, which announces itself, nor in an untimed round.
+    expect(clockWarning(at(10_100), { ...at(0), phase: 'over' })).toBe(false);
+    expect(clockWarning({ ...s, timeLeft: null }, { ...s, timeLeft: null })).toBe(false);
+  });
+
   it('a tick larger than the time left ends the wave exactly once', () => {
     const s = placeConcept(begin(), 'lb').state;
     const { state, events } = run(s, { type: 'tick', ms: 999_999 });
@@ -245,7 +281,8 @@ describe('the clock', () => {
     expect(state.result).toBe('timeout');
     expect(state.timeLeft).toBe(0);
     expect(state.waves).toEqual([{ mistakes: 0, result: 'timeout' }]);
-    const leftovers = state.log.filter((d) => d.zone === null);
+    const leftovers = state.log.slice(s.log.length);
+    expect(leftovers.every((d) => d.zone === null)).toBe(true);
     expect(leftovers.map((d) => d.tile)).toEqual(s.tray);
     expect(leftovers.find((d) => d.tile.uid === inTray(s, 'api').uid)).toMatchObject({ outcome: 'needed', correct: false });
     expect(leftovers.filter((d) => d.outcome !== 'needed').every((d) => d.correct)).toBe(true);

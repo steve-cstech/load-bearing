@@ -1,7 +1,7 @@
 import './styles.css';
 import { content } from './content';
 import { toCatalogue, toEngineScenario, type ScenarioContent } from './content/model';
-import { newGame, step, type Action, type Decision, type GameEvent, type GameState, type Result } from './engine/game';
+import { clockWarning, newGame, step, type Action, type Decision, type GameEvent, type GameState, type Result } from './engine/game';
 import { utcDate } from './engine/rng';
 import { shareText } from './engine/scoring';
 import type { Mode } from './engine/types';
@@ -230,17 +230,19 @@ function play(setup: RoundSetup): void {
     if (ended || paused) return;
     const r = step(state, action);
     if (r.state === state) return;
+    const before = state;
     state = r.state;
     // Render first, so a bounce shakes the part where it now is.
     render();
     const said = handle(r.events);
+    if (clockWarning(before, state)) said.push('10 seconds left.');
     if (state.phase === 'between' && !ended && r.events.some((e) => e.type === 'wave-cleared')) said.push(showCard());
     if (said.length > 0) announce(said.join(' '));
   }
 
   function finish(result: Result): void {
     ended = true;
-    board.cancel({ silent: true });
+    board.stop();
     const saved = recordResult(store, setup, state.score);
     const text = shareText({
       round: setup.kind === 'daily' ? { kind: 'daily', day: setup.day } : { kind: 'practice' },
