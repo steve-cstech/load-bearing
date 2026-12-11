@@ -1,6 +1,7 @@
-import type { Content, ScenarioContent } from '../content/model';
-import type { Decision, Result } from '../engine/game';
-import type { Cloud, Lane, Mode, Tile } from '../engine/types';
+import { USERS, type Content, type ScenarioContent } from '../content/model';
+import type { Decision, Placement, Result } from '../engine/game';
+import { LANES, type Cloud, type Lane, type Mode, type Tile } from '../engine/types';
+import { visibleArrows } from './arrows';
 
 export const ZONE_LABEL: Record<Lane, string> = { edge: 'Edge', services: 'Services', data: 'Data', async: 'Async' };
 export const CLOUD_LABEL: Record<Cloud, string> = { aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud' };
@@ -103,6 +104,22 @@ export function placedText(d: Decision, ctx: TextContext): string {
 
 export function rightAnswer(d: Decision, content: Content): string {
   return d.outcome === 'needed' ? `${ZONE_LABEL[laneOf(content, d.tile.concept)]} zone` : 'Leave it in the tray';
+}
+
+/**
+ * The arrows between the parts placed, as text: "Users → ELB". Each end is named as its box shows it: the cloud's
+ * short name, or the concept where there is none. The text equivalent of the diagram's arrows, in the order the
+ * diagram reads: from Users, then from Edge, Services, Data and Async.
+ */
+export function arrowLines(content: Content, scenario: ScenarioContent, mode: Mode, placed: readonly Placement[]): string[] {
+  const names = new Map([[USERS, 'Users'], ...placed.map((p): [string, string] => [p.tile.concept, tileFace(p.tile, mode, content).big])]);
+  const rank = (id: string) => (id === USERS ? -1 : LANES.indexOf(laneOf(content, id)));
+  return visibleArrows(
+    scenario,
+    placed.map((p) => p.tile.concept),
+  )
+    .sort((a, b) => rank(a.from) - rank(b.from))
+    .map((a) => `${names.get(a.from)} → ${names.get(a.to)}`);
 }
 
 /** The debrief's line for a decision: where the part went, or that it was left, and the right answer if it was wrong. */

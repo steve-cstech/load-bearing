@@ -1,14 +1,13 @@
-import { USERS, type Content, type ScenarioContent } from '../content/model';
+import type { Content, ScenarioContent } from '../content/model';
 import { WAVE_MS, placedConcepts, type GameState, type Placement, type Result } from '../engine/game';
 import { formatPoints, waveGrades, type Grade } from '../engine/scoring';
 import { isNeedMet } from '../engine/tray';
 import { CLOUDS, LANES, type Mode } from '../engine/types';
-import { visibleArrows } from './arrows';
 import { DesignBoard, partEl } from './board';
 import { h } from './dom';
 import { icon } from './icons';
 import type { RoundSetup } from './round';
-import { CLOUD_LABEL, MODE_NAME, ZONE_LABEL, conceptName, decisionLine, feedback, resultHeadline, tileFace } from './text';
+import { CLOUD_LABEL, MODE_NAME, ZONE_LABEL, arrowLines, conceptName, decisionLine, feedback, resultHeadline, tileFace } from './text';
 
 const MODES: Mode[] = ['aws', 'azure', 'gcp', 'any'];
 const GRADE_MARK: Record<Grade, string> = { clean: '🟩', some: '🟨', heavy: '🟥', boom: '💥', none: '⬜' };
@@ -159,9 +158,7 @@ export function designPanel(content: Content, scenario: ScenarioContent, mode: M
           });
         lists[i].replaceChildren(...(items.length > 0 ? items : [h('li', { class: 'muted' }, 'Nothing yet')]));
       });
-      // Arrows name each part as its box does: the cloud's short name, or the concept where there is none.
-      const names = new Map([[USERS, 'Users'], ...state.placed.map((p): [string, string] => [p.tile.concept, tileFace(p.tile, mode, content).big])]);
-      const lines = visibleArrows(scenario, placedConcepts(state)).map((a) => h('li', {}, `${names.get(a.from)} → ${names.get(a.to)}`));
+      const lines = arrowLines(content, scenario, mode, state.placed).map((line) => h('li', {}, line));
       arrows.replaceChildren(...(lines.length > 0 ? lines : [h('li', { class: 'muted' }, 'None yet')]));
     },
   };
@@ -236,9 +233,12 @@ export function debrief(o: DebriefOptions): HTMLElement {
   const grades = waveGrades(o.state.waves, o.scenario.waves.length);
   const status = h('span', { class: 'share-status', role: 'status' });
   const placed = o.state.placed;
-  // The final diagram, read-only: no tray and nothing to focus. Its observer goes when the player leaves the debrief.
+  // The final diagram, read-only: no tray and nothing to focus. Hidden from screen readers, which get the same parts
+  // and arrows from the lists under it. Its observer goes when the player leaves the debrief.
   const board = new DesignBoard(o.content, o.scenario, o.setup.mode, null);
+  board.el.setAttribute('aria-hidden', 'true');
   board.render(o.state);
+  const arrows = arrowLines(o.content, o.scenario, o.setup.mode, placed);
   const leave = (go: () => void) => () => {
     board.destroy();
     go();
@@ -306,7 +306,7 @@ export function debrief(o: DebriefOptions): HTMLElement {
     h('pre', { class: 'share-text' }, o.shareText),
     h('h2', {}, 'Your final design'),
     board.el,
-    h('p', {}, 'Each part in it, with links to the docs:'),
+    h('p', {}, 'Each part in it, with links to the docs, and the arrows between them:'),
     h(
       'div',
       { class: 'final-design' },
@@ -325,6 +325,12 @@ export function debrief(o: DebriefOptions): HTMLElement {
           ),
         );
       }),
+      h(
+        'div',
+        { class: 'design-zone' },
+        h('h3', {}, 'Arrows'),
+        h('ul', {}, ...(arrows.length > 0 ? arrows.map((line) => h('li', {}, line)) : [h('li', { class: 'muted' }, 'None')])),
+      ),
     ),
     h('h2', {}, 'Every decision'),
     ...decisions,
