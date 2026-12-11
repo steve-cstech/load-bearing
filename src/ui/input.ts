@@ -27,10 +27,22 @@ export function keyAction(key: string): Action | 'pause' | null {
 const FIELDS = new Set(['SELECT', 'INPUT', 'TEXTAREA']);
 const CONTROLS = new Set(['BUTTON', 'A', 'SUMMARY']);
 
-/** True when the focused element should handle this key itself: every key in a form field, Space and Enter on a control. */
-export function ownsKey(tagName: string, key: string): boolean {
+export interface Focus {
+  /** One of the in-play buttons: Left, Bin, Drop, Right or Pause. */
+  gameControl: boolean;
+  /** Reached with the keyboard, not clicked or tapped. */
+  keyboardFocus: boolean;
+}
+
+/**
+ * True when the focused element should handle this key itself: every key in a form field, and Space or Enter on a
+ * control. A game control that was clicked keeps focus, so it only takes Space and Enter when it was reached with
+ * the keyboard; otherwise Space still drops.
+ */
+export function ownsKey(tagName: string, key: string, focus: Focus): boolean {
   if (FIELDS.has(tagName)) return true;
-  return CONTROLS.has(tagName) && (key === ' ' || key === 'Enter');
+  if (!CONTROLS.has(tagName) || (key !== ' ' && key !== 'Enter')) return false;
+  return !focus.gameControl || focus.keyboardFocus;
 }
 
 const SWIPE_MIN_PX = 40;

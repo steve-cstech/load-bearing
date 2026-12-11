@@ -182,21 +182,35 @@ describe('input', () => {
     expect(swipeAction(80, 50)).toBeNull();
   });
 
-  it('leaves Space and Enter to a focused button, link or summary, and every key to a form field', () => {
-    expect(ownsKey('BUTTON', ' ')).toBe(true);
-    expect(ownsKey('BUTTON', 'Enter')).toBe(true);
-    expect(ownsKey('A', 'Enter')).toBe(true);
-    expect(ownsKey('SUMMARY', ' ')).toBe(true);
-    expect(ownsKey('SELECT', 'ArrowDown')).toBe(true);
-    expect(ownsKey('INPUT', 'a')).toBe(true);
-    expect(ownsKey('TEXTAREA', ' ')).toBe(true);
+  const card = { gameControl: false, keyboardFocus: false };
+  const clicked = { gameControl: true, keyboardFocus: false };
+  const tabbed = { gameControl: true, keyboardFocus: true };
+
+  it('leaves Space and Enter to a focused button, link or summary outside the game controls, and every key to a form field', () => {
+    expect(ownsKey('BUTTON', ' ', card)).toBe(true);
+    expect(ownsKey('BUTTON', 'Enter', card)).toBe(true);
+    expect(ownsKey('A', 'Enter', card)).toBe(true);
+    expect(ownsKey('SUMMARY', ' ', card)).toBe(true);
+    expect(ownsKey('SELECT', 'ArrowDown', card)).toBe(true);
+    expect(ownsKey('INPUT', 'a', card)).toBe(true);
+    expect(ownsKey('TEXTAREA', ' ', card)).toBe(true);
   });
 
-  it('keeps the game keys for a focused button, and every key elsewhere', () => {
-    expect(ownsKey('BUTTON', 'ArrowLeft')).toBe(false);
-    expect(ownsKey('BUTTON', 'p')).toBe(false);
-    expect(ownsKey('BODY', ' ')).toBe(false);
-    expect(ownsKey('DIV', 'Enter')).toBe(false);
+  it('leaves Space and Enter to a game control reached with the keyboard', () => {
+    expect(ownsKey('BUTTON', ' ', tabbed)).toBe(true);
+    expect(ownsKey('BUTTON', 'Enter', tabbed)).toBe(true);
+  });
+
+  it('keeps Space as Drop on a game control that was clicked, so clicking Left then pressing Space drops', () => {
+    expect(ownsKey('BUTTON', ' ', clicked)).toBe(false);
+    expect(ownsKey('BUTTON', 'Enter', clicked)).toBe(false);
+  });
+
+  it('keeps the other game keys on any focused button, and every key elsewhere', () => {
+    expect(ownsKey('BUTTON', 'ArrowLeft', tabbed)).toBe(false);
+    expect(ownsKey('BUTTON', 'p', card)).toBe(false);
+    expect(ownsKey('BODY', ' ', card)).toBe(false);
+    expect(ownsKey('DIV', 'Enter', card)).toBe(false);
   });
 });
 

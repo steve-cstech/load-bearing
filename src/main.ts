@@ -36,6 +36,25 @@ const store: Store = (() => {
 })();
 
 let mode: Mode = loadCloud(store) ?? 'aws';
+
+/**
+ * Whether the focused element got focus from the keyboard. :focus-visible can't tell: Chrome turns it on for a
+ * clicked button as soon as a key is pressed, before the game's key handler runs. So note the last kind of input,
+ * and on each focus change, which kind moved it.
+ */
+let lastInput: 'keyboard' | 'pointer' = 'pointer';
+let keyboardFocused = false;
+document.addEventListener(
+  'pointerdown',
+  () => {
+    lastInput = 'pointer';
+    // Clicking the element that already has focus fires no focusin, so clear the flag here.
+    keyboardFocused = false;
+  },
+  true,
+);
+document.addEventListener('keydown', () => (lastInput = 'keyboard'), true);
+document.addEventListener('focusin', () => (keyboardFocused = lastInput === 'keyboard'));
 let stopRound: (() => void) | null = null;
 
 function randomSeed(): number {
@@ -114,10 +133,28 @@ function play(setup: RoundSetup): void {
   top.pause.addEventListener('click', () => setPaused(true));
   app.replaceChildren(h('section', { class: 'game' }, top.el, playArea, overlay));
 
+  /** Where focus was when a card opened, and whether the keyboard put it there, to put both back when it closes. */
+  let returnFocus: HTMLElement | null = null;
+  let returnKeyboardFocused = false;
+
   /** While a card is open, everything behind it is out of reach for focus, clicks and screen readers. */
   function setBackgroundInert(on: boolean): void {
+    if (on && returnFocus === null) {
+      const active = document.activeElement;
+      returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
+      returnKeyboardFocused = keyboardFocused;
+    }
     for (const el of [document.querySelector('header.site'), document.querySelector('footer.site'), top.el, playArea]) {
       if (el instanceof HTMLElement) el.inert = on;
+    }
+    if (!on) {
+      const back = returnFocus;
+      returnFocus = null;
+      if (back?.isConnected && !ended) {
+        back.focus({ preventScroll: true });
+        // focus() is classed by the key that closed the card; keep how the player reached this control instead.
+        keyboardFocused = returnKeyboardFocused;
+      }
     }
   }
 
@@ -239,7 +276,8 @@ function play(setup: RoundSetup): void {
   }
 
   function onKey(e: KeyboardEvent): void {
-    if (e.target instanceof HTMLElement && ownsKey(e.target.tagName, e.key)) return;
+    const t = e.target;
+    if (t instanceof HTMLElement && ownsKey(t.tagName, e.key, { gameControl: t.closest('.controls, .hud') !== null, keyboardFocus: keyboardFocused })) return;
     if (state.phase === 'between' && !ended) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -271,7 +309,8 @@ function play(setup: RoundSetup): void {
   function loop(now: number): void {
     frame = 0;
     if (!running()) return;
-    acc += Math.min(now - last, 250);
+    // A frame requested from an input handler can carry a timestamp from just before it, so never step backwards.
+    acc += Math.max(0, Math.min(now - last, 250));
     last = now;
     const interval = rowInterval(state.wave) * (reducedMotion.matches ? REDUCED_MOTION_SLOWER : 1);
     while (acc >= interval && running()) {
@@ -289,6 +328,7 @@ function play(setup: RoundSetup): void {
     window.clearTimeout(endTimer);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisibility);
+    returnFocus = null; // The round is going away: nothing to return to.
     setBackgroundInert(false);
     stopRound = null;
   };
