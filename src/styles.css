@@ -500,6 +500,11 @@ button.part {
   -webkit-user-select: none;
 }
 
+/* The round is over: the parts left stay on show but can't be picked up. */
+button.part[aria-disabled='true'] {
+  cursor: default;
+}
+
 button.part[aria-pressed='true'] {
   border-width: 3px;
   padding: 2.5px 6.5px;

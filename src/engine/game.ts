@@ -17,6 +17,9 @@ export type Result = 'offer' | 'timeout';
 /** Time for one wave in a timed round. */
 export const WAVE_MS = 60_000;
 
+/** Time left in a wave when the player is warned that it is running out. */
+export const WARN_MS = 10_000;
+
 /** Points for each event in a round. */
 export const POINTS = { place: 100, mistake: -25, waveClear: 200, cleanWave: 100 } as const;
 
@@ -114,6 +117,12 @@ export function placedConcepts(s: GameState): string[] {
   return s.placed.map((p) => p.tile.concept);
 }
 
+/** True on the one step that takes a timed wave still being played to `WARN_MS` left or less. */
+export function clockWarning(before: GameState, after: GameState): boolean {
+  if (before.timeLeft === null || after.timeLeft === null || after.phase !== 'placing') return false;
+  return before.timeLeft > WARN_MS && after.timeLeft <= WARN_MS;
+}
+
 /** True when `concept` is the need's own concept or one it also accepts. */
 const answers = (need: Need, concept: string) => need.concept === concept || need.alsoAccepted.includes(concept);
 
@@ -186,15 +195,18 @@ function place(s: GameState, uid: number, zone: Lane): StepResult {
     return { state: next, events: [{ type: 'bounced', tile, zone, miss, points: score - s.score }] };
   }
 
-  // The need is met, so every part that would answer it, in any cloud, leaves the tray.
+  // The need is met, so every part that would answer it, in any cloud, leaves the tray. Each is logged as rightly
+  // left, with what it was before this placement, so the debrief lists every part the player saw.
   const placed = new Set(placedConcepts(s));
   const met = s.scenario.waves[s.wave].needs.filter((n) => !isNeedMet(n, placed) && answers(n, tile.concept));
+  const taken = (t: Tile) => t.uid !== uid && met.some((n) => answers(n, t.concept));
+  const gone = s.tray.filter(taken).map((t): Decision => ({ wave: s.wave, tile: t, outcome: classify(s, t), zone: null, correct: true }));
   const next: GameState = {
     ...s,
-    tray: s.tray.filter((t) => t.uid !== uid && !met.some((n) => answers(n, t.concept))),
+    tray: s.tray.filter((t) => t.uid !== uid && !taken(t)),
     placed: [...s.placed, { tile, zone, wave: s.wave }],
     score: s.score + POINTS.place,
-    log,
+    log: [...log, ...gone],
   };
   const events: GameEvent[] = [{ type: 'placed', tile, zone, points: POINTS.place }];
   if (allNeedsMet(next)) return clearWave(next, events);
