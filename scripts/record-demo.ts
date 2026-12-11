@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, statSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright';
 import { build, preview } from 'vite';
-import { rawContent } from '../src/content';
+import { rawContent } from '../src/content/raw';
 import { parseContent } from '../src/content/schema';
 import { toCatalogue, toEngineScenario } from '../src/content/model';
 import { classify, newRound, step, type Action, type GameState } from '../src/engine/engine';

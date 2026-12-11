@@ -4,7 +4,7 @@
  * docs/superpowers/ (git-ignored), since it is a working document, not part of the repo.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { rawContent } from '../src/content';
+import { rawContent } from '../src/content/raw';
 import { parseContent } from '../src/content/schema';
 import type { Concept } from '../src/content/model';
 import { CLOUDS, type Cloud } from '../src/engine/types';

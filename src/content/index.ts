@@ -1,14 +1,11 @@
-import concepts from './concepts.json';
-import { assembleContent, type RawContent } from './model';
-import groupChat from './scenarios/group-chat.json';
-import photoFeed from './scenarios/photo-feed.json';
-import urlShortener from './scenarios/url-shortener.json';
+import { assembleContent } from './model';
+import { rawContent } from './raw';
 
-/** The content files as they are on disk. */
-export const rawContent: RawContent = { concepts, scenarios: [urlShortener, groupChat, photoFeed] };
+export { rawContent };
 
 /**
- * The game content. The tests validate these files with parseContent (schema.ts) and check this matches it exactly,
- * and CI runs the tests before every build, so a bad edit fails CI, not a player's round, without shipping zod.
+ * The game content, unchecked here so the browser needn't load zod. `npm run build` first runs
+ * scripts/validate-content.ts, which checks these files with parseContent, and the tests check this matches its
+ * result, so a bad edit fails the build and CI, not a player's round.
  */
 export const content = assembleContent(rawContent);
