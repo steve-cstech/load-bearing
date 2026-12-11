@@ -105,6 +105,12 @@ export function rightAnswer(d: Decision, content: Content): string {
   return d.outcome === 'needed' ? `${ZONE_LABEL[laneOf(content, d.tile.concept)]} zone` : 'Leave it in the tray';
 }
 
+/** The debrief's line for a decision: where the part went, or that it was left, and the right answer if it was wrong. */
+export function decisionLine(d: Decision, content: Content): string {
+  const did = d.zone === null ? 'Left in the tray' : `Placed in ${ZONE_LABEL[d.zone]}`;
+  return `${did}. ${d.correct ? 'Right' : `Right answer: ${rightAnswer(d, content)}`}.`;
+}
+
 /** The debrief's headline. `wave` is the wave being played when the round ended, counted from 0. */
 export function resultHeadline(result: Result, wave: number): string {
   return result === 'offer' ? 'Offer made' : `Out of time in wave ${wave + 1}`;

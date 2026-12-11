@@ -2,7 +2,7 @@
   "name": "load-bearing",
   "version": "0.1.0",
   "private": true,
-  "description": "A falling-pieces game for practising system design interviews, with AWS, Azure and Google Cloud modes.",
+  "description": "A drag-and-drop game for practising system design interviews.",
   "license": "MIT",
   "type": "module",
   "homepage": "https://steve-cstech.github.io/load-bearing/",

@@ -12,12 +12,9 @@ export const ICONS = {
   /** Async: messages waiting in line. */
   async: svg('<rect x="1.5" y="5" width="3.5" height="6" rx="0.8"/><rect x="6.25" y="5" width="3.5" height="6" rx="0.8"/><path d="M11.5 8H15"/><path d="m13.5 6.5 1.5 1.5-1.5 1.5"/>'),
   check: svg('<path d="m3.5 8.5 3 3 6-7"/>'),
-  debt: svg('<path d="M8 3.5v5.5"/><path d="M8 12h.01"/>'),
-  bin: svg('<path d="M3 4.5h10"/><path d="M6.5 4.5V3h3v1.5"/><path d="M4.5 4.5 5.3 13h5.4l.8-8.5"/>'),
-  drop: svg('<path d="M8 2.5v9"/><path d="m4.5 8 3.5 3.5L11.5 8"/><path d="M3.5 13.5h9"/>'),
+  /** A mistake. */
+  cross: svg('<path d="m4.5 4.5 7 7"/><path d="m11.5 4.5-7 7"/>'),
   pause: svg('<path d="M6 3.5v9"/><path d="M10 3.5v9"/>'),
-  left: svg('<path d="m9.5 3.5-4.5 4.5 4.5 4.5"/>'),
-  right: svg('<path d="m6.5 3.5 4.5 4.5-4.5 4.5"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

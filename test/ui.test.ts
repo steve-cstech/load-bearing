@@ -7,7 +7,7 @@ import { dragEnd, isDrag, ownsKey, roundKey, zoneAt, zoneKey } from '../src/ui/i
 import { dailyRound, roundFromParams } from '../src/ui/round';
 import { shareOrCopy } from '../src/ui/share';
 import { nextStreak, recordResult, type Store } from '../src/ui/storage';
-import { feedback, placedText, resultHeadline, rightAnswer, tileFace } from '../src/ui/text';
+import { decisionLine, feedback, placedText, resultHeadline, rightAnswer, tileFace } from '../src/ui/text';
 
 const shortener = content.scenarios.find((s) => s.id === 'url-shortener')!;
 const ctx = (mode: 'aws' | 'azure' | 'gcp' | 'any' = 'aws') => ({ content, scenario: shortener, mode });
@@ -86,6 +86,12 @@ describe('placedText, rightAnswer and resultHeadline', () => {
   it('gives the zone for a needed part and Leave it in the tray for anything else', () => {
     expect(rightAnswer(d(t('cache'), 'needed', null, false), content)).toBe('Data zone');
     expect(rightAnswer(d(t('kubernetes'), 'decoy', 'services', false), content)).toBe('Leave it in the tray');
+  });
+
+  it('decisionLine says where a part went, or that it was left, and whether that was right', () => {
+    expect(decisionLine(d(t('key-value-db'), 'needed', 'data', true), content)).toBe('Placed in Data. Right.');
+    expect(decisionLine(d(t('key-value-db'), 'needed', 'edge', false), content)).toBe('Placed in Edge. Right answer: Data zone.');
+    expect(decisionLine(d(t('kubernetes'), 'decoy', null, true), content)).toBe('Left in the tray. Right.');
   });
 
   it('words each ending', () => {
@@ -196,7 +202,7 @@ describe('input', () => {
     expect(ownsKey('BUTTON', 'Enter', tabbed)).toBe(true);
   });
 
-  it('keeps Space as Drop on a game control that was clicked, so clicking Left then pressing Space drops', () => {
+  it('passes Space and Enter on a clicked game control to the round’s key handler', () => {
     expect(ownsKey('BUTTON', ' ', clicked)).toBe(false);
     expect(ownsKey('BUTTON', 'Enter', clicked)).toBe(false);
   });
