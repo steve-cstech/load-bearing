@@ -15,7 +15,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:links": "tsx scripts/check-links.ts",
+    "content:review": "tsx scripts/content-review.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

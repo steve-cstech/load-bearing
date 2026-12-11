@@ -1,0 +1,67 @@
+{
+  "id": "url-shortener",
+  "title": "URL shortener",
+  "brief": "Design a link shortener: it turns a long URL into a short code, and redirects anyone who opens the short link.",
+  "waves": [
+    {
+      "label": "Launch",
+      "interviewer": "Launch: 100 redirects a second and a few new links a second. Keep it simple.",
+      "needs": [
+        { "concept": "load-balancer", "reason": "Two or more app servers keep you up when one dies, and they need something in front to share the traffic." },
+        { "concept": "app-service", "reason": "Something has to take the short code, look up the long URL and send the redirect." },
+        { "concept": "id-generator", "reason": "Every new link needs a unique short code, and two servers must never hand out the same one." },
+        {
+          "concept": "key-value-db",
+          "reason": "Every redirect is a lookup by short code, which is exactly what a key-value store does fast.",
+          "alsoAccepted": [{ "concept": "relational-db", "reason": "Also fine at this scale: one indexed table of code to URL handles 100 reads a second easily." }]
+        }
+      ],
+      "decoys": [
+        { "concept": "kubernetes", "reason": "One small service doesn't need a cluster to run it; a managed container service is enough." },
+        { "concept": "graph-db", "reason": "There are no relationships to walk: a code maps to a URL, and that's all." },
+        { "concept": "websocket-gateway", "reason": "A redirect is one request and one response. Nothing needs to stay connected." }
+      ]
+    },
+    {
+      "label": "Viral",
+      "interviewer": "A link went viral: reads are now 100 times writes, and someone is bulk-creating spam links.",
+      "needs": [
+        { "concept": "cache", "reason": "With 100 reads for every write, keeping the hot codes in memory saves most of the database reads." },
+        { "concept": "rate-limiter", "reason": "Capping how fast one client can create links stops the bulk spam." }
+      ],
+      "decoys": [
+        { "concept": "service-mesh", "reason": "It's still one service. A mesh puts a proxy on every call for no gain." },
+        { "concept": "message-queue", "reason": "Creating a link is quick and has to answer straight away; there's no slow work to queue." },
+        { "concept": "kubernetes", "reason": "More traffic means more copies of one service, which a managed container service already does." }
+      ]
+    },
+    {
+      "label": "Analytics",
+      "interviewer": "Marketing wants click analytics: counts by country, by hour and by link.",
+      "needs": [
+        { "concept": "event-stream", "reason": "Each click becomes an event on a stream, so counting never slows the redirect down." },
+        { "concept": "data-warehouse", "reason": "Queries over millions of clicks by country and hour are a warehouse's job, not the redirect database's." }
+      ],
+      "decoys": [
+        { "concept": "graph-db", "reason": "Clicks by country and hour are totals, not relationships." },
+        { "concept": "push-notifications", "reason": "Nobody needs notifying: analytics are read on a dashboard." }
+      ]
+    },
+    {
+      "label": "Global",
+      "interviewer": "Go global: redirects in under 50 ms from anywhere in the world.",
+      "needs": [
+        { "concept": "cdn", "reason": "Answering redirects from edge locations near users is how you get under 50 ms worldwide." },
+        { "concept": "multi-region-db", "reason": "A link created in one region must work in every other, so the data needs copies near each one." }
+      ],
+      "decoys": [
+        { "concept": "kubernetes", "reason": "Going global is the CDN's and the database's job; a cluster doesn't make anything closer to users." },
+        { "concept": "fan-out-workers", "reason": "There's nothing to fan out: one click is one event." }
+      ]
+    }
+  ],
+  "askNext": [
+    "If the CDN answers the redirect, how do clicks still get counted?",
+    "How would you let people choose their own short code without clashes?"
+  ]
+}

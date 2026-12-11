@@ -1,0 +1,68 @@
+{
+  "id": "photo-feed",
+  "title": "Photo feed",
+  "brief": "Design a photo-sharing app: people post photos, follow each other and scroll a feed from the people they follow.",
+  "waves": [
+    {
+      "label": "Launch",
+      "interviewer": "Launch: 100,000 users posting photos and following their friends.",
+      "needs": [
+        { "concept": "load-balancer", "reason": "Several app servers keep you up when one fails, and they need one address in front." },
+        { "concept": "app-service", "reason": "Handles posting, following and putting the feed together." },
+        {
+          "concept": "relational-db",
+          "reason": "Users, posts and follows are related data in modest amounts: a relational database handles them well.",
+          "alsoAccepted": [{ "concept": "key-value-db", "reason": "Also workable, if you design the keys around the feed's queries from the start." }]
+        },
+        { "concept": "object-storage", "reason": "Photos are files: keep them in object storage, not in the database." }
+      ],
+      "decoys": [
+        { "concept": "graph-db", "reason": "Following is one hop, which a follows table answers. A graph database pays off for many-hop queries." },
+        { "concept": "kubernetes", "reason": "One service at this size doesn't need a cluster; a managed container service runs it." },
+        { "concept": "event-stream", "reason": "Nothing needs a replayable log of events yet." }
+      ]
+    },
+    {
+      "label": "Growth",
+      "interviewer": "Now 10 million users, and feeds feel slow.",
+      "needs": [
+        { "concept": "cdn", "reason": "Photos are most of the traffic: serve them from edge locations near users." },
+        { "concept": "cache", "reason": "Feeds and profiles are read far more often than they change: keep them in memory." },
+        { "concept": "read-replica", "reason": "Reads now dwarf writes: replicas take the read load off the primary database." }
+      ],
+      "decoys": [
+        { "concept": "multi-region-db", "reason": "The slowness comes from reads, not distance; replicas and a cache fix it in one region." },
+        { "concept": "service-mesh", "reason": "A mesh adds a hop to every call; it doesn't make feeds faster." },
+        { "concept": "websocket-gateway", "reason": "A feed is fetched when you open the app; nothing needs a live connection." }
+      ]
+    },
+    {
+      "label": "Speed",
+      "interviewer": "The feed must load in under 200 ms.",
+      "needs": [
+        { "concept": "message-queue", "reason": "Posting puts a fan-out job on a queue, so the poster doesn't wait while every feed updates." },
+        { "concept": "fan-out-workers", "reason": "Workers copy each new post into followers' stored feeds, so reading a feed is one quick lookup." }
+      ],
+      "decoys": [
+        { "concept": "data-warehouse", "reason": "Analytics don't make anyone's feed faster." },
+        { "concept": "graph-db", "reason": "A stored feed is a list per user; there's no graph to walk at read time." }
+      ]
+    },
+    {
+      "label": "Celebrity",
+      "interviewer": "A celebrity with 50 million followers joins, and people want to search captions.",
+      "needs": [
+        { "concept": "hybrid-fan-out", "reason": "Copying one post into 50 million feeds takes far too long, so pull celebrities' posts in when a feed is read." },
+        { "concept": "search-index", "reason": "Caption search needs a full-text index; LIKE queries on the database won't keep up." }
+      ],
+      "decoys": [
+        { "concept": "push-notifications", "reason": "Notifying 50 million followers about every post is a different feature, and a costly one." },
+        { "concept": "graph-db", "reason": "Search is about the words in captions, not relationships." }
+      ]
+    }
+  ],
+  "askNext": [
+    "Fan-out on write or on read: where's the cut-off, and how would you pick it?",
+    "How would you rank the feed instead of showing it newest first?"
+  ]
+}

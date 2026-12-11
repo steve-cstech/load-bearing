@@ -1,0 +1,297 @@
+{
+  "concepts": [
+    {
+      "id": "load-balancer",
+      "name": "Load balancer",
+      "tile": "load balancer",
+      "lane": "edge",
+      "description": "Spreads requests across several servers and stops sending to any that fail their health checks.",
+      "clouds": {
+        "aws": { "name": "Elastic Load Balancing", "short": "ELB", "docs": "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/what-is-load-balancing.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Application Gateway", "short": "App Gateway", "docs": "https://learn.microsoft.com/en-us/azure/application-gateway/overview", "checked": "2026-12-11", "note": "Azure Load Balancer works at the network level; Application Gateway is the one for HTTP." },
+        "gcp": { "name": "Cloud Load Balancing", "short": "Cloud LB", "docs": "https://docs.cloud.google.com/load-balancing/docs/load-balancing-overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "cdn",
+      "name": "CDN",
+      "tile": "CDN",
+      "lane": "edge",
+      "description": "Caches content at edge locations close to users, so most requests never reach your servers.",
+      "clouds": {
+        "aws": { "name": "Amazon CloudFront", "short": "CloudFront", "docs": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Front Door", "short": "Front Door", "docs": "https://learn.microsoft.com/en-us/azure/frontdoor/front-door-overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Cloud CDN", "short": "Cloud CDN", "docs": "https://docs.cloud.google.com/cdn/docs/overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "rate-limiter",
+      "name": "Rate limiter",
+      "tile": "rate limiter",
+      "lane": "edge",
+      "description": "Caps how many requests one client can make in a time window.",
+      "clouds": {
+        "aws": { "name": "AWS WAF rate-based rules", "short": "WAF", "docs": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Web Application Firewall rate limiting", "short": "Azure WAF", "docs": "https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/rate-limiting-overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Google Cloud Armor rate limiting", "short": "Cloud Armor", "docs": "https://docs.cloud.google.com/armor/docs/rate-limiting-overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "websocket-gateway",
+      "name": "WebSocket gateway",
+      "tile": "WebSockets",
+      "lane": "edge",
+      "description": "Holds a long-lived connection to each online client, so the server can push messages the moment they arrive.",
+      "clouds": {
+        "aws": { "name": "Amazon API Gateway WebSocket APIs", "short": "API Gateway", "docs": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Web PubSub", "short": "Web PubSub", "docs": "https://learn.microsoft.com/en-us/azure/azure-web-pubsub/overview", "checked": "2026-12-11" },
+        "gcp": { "none": "Google Cloud has no managed WebSocket gateway: you hold the connections in your own service, on Cloud Run or GKE." }
+      }
+    },
+    {
+      "id": "app-service",
+      "name": "App service",
+      "tile": "app service",
+      "lane": "services",
+      "description": "Your own code: stateless servers that handle each request, scaled by running more copies.",
+      "clouds": {
+        "aws": { "name": "Amazon Elastic Container Service", "short": "ECS", "docs": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html", "checked": "2026-12-11", "note": "Run it on Fargate and there are no servers to manage." },
+        "azure": { "name": "Azure Container Apps", "short": "Container Apps", "docs": "https://learn.microsoft.com/en-us/azure/container-apps/overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Cloud Run", "short": "Cloud Run", "docs": "https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "id-generator",
+      "name": "ID generator",
+      "tile": "ID generator",
+      "lane": "services",
+      "description": "Hands out unique IDs, such as short codes, without two servers ever giving out the same one.",
+      "clouds": {
+        "aws": { "none": "You build this yourself in every cloud: give each server its own range of numbers, or use Snowflake-style IDs." },
+        "azure": { "none": "You build this yourself in every cloud: give each server its own range of numbers, or use Snowflake-style IDs." },
+        "gcp": { "none": "You build this yourself in every cloud: give each server its own range of numbers, or use Snowflake-style IDs." }
+      }
+    },
+    {
+      "id": "fan-out-workers",
+      "name": "Fan-out workers",
+      "tile": "fan-out workers",
+      "lane": "services",
+      "description": "Background workers that copy each new post into every follower's stored feed.",
+      "clouds": {
+        "aws": { "name": "AWS Lambda", "short": "Lambda", "docs": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Functions", "short": "Functions", "docs": "https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Cloud Run functions", "short": "Run functions", "docs": "https://docs.cloud.google.com/functions/docs/concepts/overview", "checked": "2026-12-11", "note": "Formerly Cloud Functions." }
+      }
+    },
+    {
+      "id": "hybrid-fan-out",
+      "name": "Hybrid fan-out",
+      "tile": "hybrid fan-out",
+      "lane": "services",
+      "description": "Push new posts into most followers' feeds, but pull a celebrity's posts in when a feed is read.",
+      "clouds": {
+        "aws": { "none": "A design choice, not a product: you build it into your feed service." },
+        "azure": { "none": "A design choice, not a product: you build it into your feed service." },
+        "gcp": { "none": "A design choice, not a product: you build it into your feed service." }
+      }
+    },
+    {
+      "id": "kubernetes",
+      "name": "Kubernetes",
+      "tile": "Kubernetes",
+      "lane": "services",
+      "description": "Schedules and runs containers across a cluster of machines that you size and upgrade.",
+      "clouds": {
+        "aws": { "name": "Amazon Elastic Kubernetes Service", "short": "EKS", "docs": "https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Kubernetes Service", "short": "AKS", "docs": "https://learn.microsoft.com/en-us/azure/aks/what-is-aks", "checked": "2026-12-11" },
+        "gcp": { "name": "Google Kubernetes Engine", "short": "GKE", "docs": "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/kubernetes-engine-overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "service-mesh",
+      "name": "Service mesh",
+      "tile": "service mesh",
+      "lane": "services",
+      "description": "A proxy beside every service that handles retries, encryption and traffic rules between services.",
+      "clouds": {
+        "aws": { "none": "AWS ended support for App Mesh on 30 September 2026; on AWS you would run Istio or Linkerd yourself." },
+        "azure": { "name": "Istio-based service mesh add-on for AKS", "short": "Istio add-on", "docs": "https://learn.microsoft.com/en-us/azure/aks/istio-about", "checked": "2026-12-11" },
+        "gcp": { "name": "Cloud Service Mesh", "short": "Service Mesh", "docs": "https://docs.cloud.google.com/service-mesh/docs/overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "key-value-db",
+      "name": "Key-value database",
+      "tile": "key-value DB",
+      "lane": "data",
+      "description": "Looks up a value by its key in milliseconds, and scales out by spreading keys across machines.",
+      "clouds": {
+        "aws": { "name": "Amazon DynamoDB", "short": "DynamoDB", "docs": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Cosmos DB", "short": "Cosmos DB", "docs": "https://learn.microsoft.com/en-us/azure/cosmos-db/overview", "checked": "2026-12-11", "note": "Cosmos DB is also the multi-region database: add regions to the same account." },
+        "gcp": { "name": "Firestore", "short": "Firestore", "docs": "https://docs.cloud.google.com/firestore/native/docs/overview", "checked": "2026-12-11", "note": "A document database, used here for lookups by key. Bigtable suits far bigger loads." }
+      }
+    },
+    {
+      "id": "relational-db",
+      "name": "Relational database",
+      "tile": "relational DB",
+      "lane": "data",
+      "description": "Tables, joins and transactions: the safe default for data with relationships.",
+      "clouds": {
+        "aws": { "name": "Amazon Relational Database Service", "short": "RDS", "docs": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure SQL Database", "short": "Azure SQL", "docs": "https://learn.microsoft.com/en-us/azure/azure-sql/database/sql-database-paas-overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Cloud SQL", "short": "Cloud SQL", "docs": "https://docs.cloud.google.com/sql/docs/introduction", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "read-replica",
+      "name": "Read replica",
+      "tile": "read replica",
+      "lane": "data",
+      "description": "A read-only copy of the database that takes read traffic off the primary.",
+      "clouds": {
+        "aws": { "name": "Amazon RDS read replicas", "short": "RDS replica", "docs": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure SQL Database read scale-out", "short": "Read scale-out", "docs": "https://learn.microsoft.com/en-us/azure/azure-sql/database/read-scale-out", "checked": "2026-12-11" },
+        "gcp": { "name": "Cloud SQL read replicas", "short": "SQL replica", "docs": "https://docs.cloud.google.com/sql/docs/postgres/replication", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "wide-column-db",
+      "name": "Wide-column database",
+      "tile": "wide-column DB",
+      "lane": "data",
+      "description": "Stores huge numbers of rows grouped by a partition key, with fast writes, like Cassandra.",
+      "clouds": {
+        "aws": { "name": "Amazon Keyspaces (for Apache Cassandra)", "short": "Keyspaces", "docs": "https://docs.aws.amazon.com/keyspaces/latest/devguide/what-is-keyspaces.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Managed Instance for Apache Cassandra", "short": "Cassandra MI", "docs": "https://learn.microsoft.com/en-us/azure/managed-instance-apache-cassandra/introduction", "checked": "2026-12-11" },
+        "gcp": { "name": "Bigtable", "short": "Bigtable", "docs": "https://docs.cloud.google.com/bigtable/docs/overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "cache",
+      "name": "Cache",
+      "tile": "cache",
+      "lane": "data",
+      "description": "Keeps hot data in memory, so repeated reads skip the database.",
+      "clouds": {
+        "aws": { "name": "Amazon ElastiCache", "short": "ElastiCache", "docs": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Managed Redis", "short": "Managed Redis", "docs": "https://learn.microsoft.com/en-us/azure/redis/overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Memorystore", "short": "Memorystore", "docs": "https://docs.cloud.google.com/memorystore/docs/redis/memorystore-for-redis-overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "object-storage",
+      "name": "Object storage",
+      "tile": "object storage",
+      "lane": "data",
+      "description": "Stores files such as photos cheaply and durably, each one served by URL.",
+      "clouds": {
+        "aws": { "name": "Amazon S3", "short": "S3", "docs": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Blob Storage", "short": "Blob Storage", "docs": "https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction", "checked": "2026-12-11" },
+        "gcp": { "name": "Cloud Storage", "short": "Cloud Storage", "docs": "https://docs.cloud.google.com/storage/docs/introduction", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "multi-region-db",
+      "name": "Multi-region database",
+      "tile": "multi-region DB",
+      "lane": "data",
+      "description": "Keeps copies of the data in several regions, so users everywhere read and write close by.",
+      "clouds": {
+        "aws": { "name": "Amazon DynamoDB global tables", "short": "Global Tables", "docs": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Cosmos DB", "short": "Cosmos DB", "docs": "https://learn.microsoft.com/en-us/azure/cosmos-db/distribute-data-globally", "checked": "2026-12-11", "note": "The same service as the key-value database, with more regions added." },
+        "gcp": { "name": "Spanner", "short": "Spanner", "docs": "https://docs.cloud.google.com/spanner/docs/instance-configurations", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "data-warehouse",
+      "name": "Data warehouse",
+      "tile": "data warehouse",
+      "lane": "data",
+      "description": "Columnar storage for analytics queries over billions of rows; not for serving live requests.",
+      "clouds": {
+        "aws": { "name": "Amazon Redshift", "short": "Redshift", "docs": "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html", "checked": "2026-12-11" },
+        "azure": { "name": "Fabric Data Warehouse", "short": "Fabric", "docs": "https://learn.microsoft.com/en-us/fabric/data-warehouse/data-warehousing", "checked": "2026-12-11", "note": "Azure Synapse Analytics also fits; Microsoft Fabric is its successor." },
+        "gcp": { "name": "BigQuery", "short": "BigQuery", "docs": "https://docs.cloud.google.com/bigquery/docs/introduction", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "search-index",
+      "name": "Search index",
+      "tile": "search index",
+      "lane": "data",
+      "description": "An inverted index that finds documents by the words in them, ranked by relevance.",
+      "clouds": {
+        "aws": { "name": "Amazon OpenSearch Service", "short": "OpenSearch", "docs": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure AI Search", "short": "AI Search", "docs": "https://learn.microsoft.com/en-us/azure/search/search-what-is-azure-search", "checked": "2026-12-11", "note": "Microsoft's docs now title it Foundry IQ (Azure AI Search)." },
+        "gcp": { "name": "Agent Search", "short": "Agent Search", "docs": "https://docs.cloud.google.com/generative-ai-app-builder/docs", "checked": "2026-12-11", "note": "Formerly Vertex AI Search. Google's nearest managed search; many teams run Elasticsearch on GKE instead." }
+      }
+    },
+    {
+      "id": "graph-db",
+      "name": "Graph database",
+      "tile": "graph DB",
+      "lane": "data",
+      "description": "Stores nodes and edges, for queries that walk many hops of relationships.",
+      "clouds": {
+        "aws": { "name": "Amazon Neptune", "short": "Neptune", "docs": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Cosmos DB for Apache Gremlin", "short": "Cosmos Gremlin", "docs": "https://learn.microsoft.com/en-us/azure/cosmos-db/gremlin/overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Spanner Graph", "short": "Spanner Graph", "docs": "https://docs.cloud.google.com/spanner/docs/graph/overview", "checked": "2026-12-11" }
+      }
+    },
+    {
+      "id": "event-stream",
+      "name": "Event stream",
+      "tile": "event stream",
+      "lane": "async",
+      "description": "An ordered log of events that several consumers can read, and replay, at their own pace.",
+      "clouds": {
+        "aws": { "name": "Amazon Kinesis Data Streams", "short": "Kinesis", "docs": "https://docs.aws.amazon.com/streams/latest/dev/introduction.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Event Hubs", "short": "Event Hubs", "docs": "https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-about", "checked": "2026-12-11" },
+        "gcp": { "name": "Pub/Sub", "short": "Pub/Sub", "docs": "https://docs.cloud.google.com/pubsub/docs/overview", "checked": "2026-12-11", "note": "Google uses Pub/Sub for streams, queues and pub/sub alike." }
+      }
+    },
+    {
+      "id": "message-queue",
+      "name": "Message queue",
+      "tile": "message queue",
+      "lane": "async",
+      "description": "Holds work until a worker takes it, so a spike waits in line instead of failing.",
+      "clouds": {
+        "aws": { "name": "Amazon Simple Queue Service", "short": "SQS", "docs": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Service Bus", "short": "Service Bus", "docs": "https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-messaging-overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Pub/Sub", "short": "Pub/Sub", "docs": "https://docs.cloud.google.com/pubsub/docs/overview", "checked": "2026-12-11", "note": "Google uses Pub/Sub for streams, queues and pub/sub alike." }
+      }
+    },
+    {
+      "id": "pub-sub",
+      "name": "Pub/sub",
+      "tile": "pub/sub",
+      "lane": "async",
+      "description": "Delivers each message to every subscriber, such as every server holding a group member's connection.",
+      "clouds": {
+        "aws": { "name": "Amazon Simple Notification Service", "short": "SNS", "docs": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Event Grid", "short": "Event Grid", "docs": "https://learn.microsoft.com/en-us/azure/event-grid/overview", "checked": "2026-12-11", "note": "Service Bus topics also fit; Event Grid is the lighter pub/sub." },
+        "gcp": { "name": "Pub/Sub", "short": "Pub/Sub", "docs": "https://docs.cloud.google.com/pubsub/docs/overview", "checked": "2026-12-11", "note": "Google uses Pub/Sub for streams, queues and pub/sub alike." }
+      }
+    },
+    {
+      "id": "push-notifications",
+      "name": "Push notifications",
+      "tile": "mobile push",
+      "lane": "async",
+      "description": "Wakes a phone with a notification through Apple's and Google's push services when the app is closed.",
+      "clouds": {
+        "aws": { "name": "Amazon SNS mobile push", "short": "SNS push", "docs": "https://docs.aws.amazon.com/sns/latest/dg/sns-mobile-application-as-subscriber.html", "checked": "2026-12-11" },
+        "azure": { "name": "Azure Notification Hubs", "short": "Notification Hubs", "docs": "https://learn.microsoft.com/en-us/azure/notification-hubs/notification-hubs-push-notification-overview", "checked": "2026-12-11" },
+        "gcp": { "name": "Firebase Cloud Messaging", "short": "FCM", "docs": "https://firebase.google.com/docs/cloud-messaging", "checked": "2026-12-11", "note": "Part of Firebase, Google's app platform." }
+      }
+    }
+  ],
+  "jokes": [
+    { "id": "blockchain", "name": "Blockchain", "tile": "Blockchain", "lane": "data", "reason": "A shared ledger is for parties who don't trust each other. Your own database already trusts you." },
+    { "id": "rewrite-in-rust", "name": "Rewrite it in Rust", "tile": "Rewrite in Rust", "lane": "services", "reason": "The language was never the bottleneck here. The design is." },
+    { "id": "spreadsheet-db", "name": "A spreadsheet as the database", "tile": "Spreadsheet DB", "lane": "data", "reason": "It works until two people edit it at once, which is about now." }
+  ]
+}

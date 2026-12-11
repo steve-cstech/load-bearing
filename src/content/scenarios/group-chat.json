@@ -1,0 +1,68 @@
+{
+  "id": "group-chat",
+  "title": "Group chat",
+  "brief": "Design a chat app: one-to-one messages first, then groups, with every message delivered in real time.",
+  "waves": [
+    {
+      "label": "Launch",
+      "interviewer": "Launch: one-to-one chat, with 10,000 people online at once.",
+      "needs": [
+        { "concept": "websocket-gateway", "reason": "Each online user keeps a connection open, so new messages arrive at once without polling." },
+        { "concept": "app-service", "reason": "Checks who may message whom, stores each message and hands it on for delivery." },
+        {
+          "concept": "wide-column-db",
+          "reason": "Messages are written all the time and read by conversation and time, which is what a wide-column store is built for.",
+          "alsoAccepted": [
+            { "concept": "relational-db", "reason": "Also fine at 10,000 online: a messages table indexed by conversation and time copes well." },
+            { "concept": "key-value-db", "reason": "Also fine: key the messages by conversation and sort them by time." }
+          ]
+        }
+      ],
+      "decoys": [
+        { "concept": "data-warehouse", "reason": "No one has asked for analytics; this is about delivering messages." },
+        { "concept": "graph-db", "reason": "Who talks to whom is a simple lookup, not a graph to walk." },
+        { "concept": "kubernetes", "reason": "10,000 connections fit on a few servers; there's nothing for a cluster to do yet." }
+      ]
+    },
+    {
+      "label": "Groups",
+      "interviewer": "Add group chats, and a green dot for everyone who's online.",
+      "needs": [
+        { "concept": "pub-sub", "reason": "A group's members are connected to different servers; pub/sub gets each message to all of them." },
+        { "concept": "cache", "reason": "Who's online changes constantly and is read all the time: keep it in memory with a short expiry." }
+      ],
+      "decoys": [
+        { "concept": "search-index", "reason": "Nobody has asked to search messages yet." },
+        { "concept": "multi-region-db", "reason": "The users are still in one region; copying data worldwide adds cost and conflicts for nothing." }
+      ]
+    },
+    {
+      "label": "Offline",
+      "interviewer": "People who are offline should still get their messages, and a notification on their phone.",
+      "needs": [
+        { "concept": "message-queue", "reason": "Delivering to offline users becomes background work, and a queue holds it until a worker sends it, so a spike loses nothing." },
+        { "concept": "push-notifications", "reason": "A closed app can only be woken through Apple's and Google's push services." }
+      ],
+      "decoys": [
+        { "concept": "service-mesh", "reason": "Three services talking to each other don't need a proxy on every call." },
+        { "concept": "data-warehouse", "reason": "Offline delivery is about getting messages through, not reporting on them." }
+      ]
+    },
+    {
+      "label": "Files",
+      "interviewer": "People want to send photos and files.",
+      "needs": [
+        { "concept": "object-storage", "reason": "Files go in object storage, and messages carry only a link to them." },
+        { "concept": "cdn", "reason": "A photo in a busy group is downloaded many times; a CDN serves it from near each reader." }
+      ],
+      "decoys": [
+        { "concept": "search-index", "reason": "Searching inside photos wasn't asked for." },
+        { "concept": "graph-db", "reason": "Files have no relationships worth a graph." }
+      ]
+    }
+  ],
+  "askNext": [
+    "How do you keep messages in order within a group?",
+    "How would you show \"read by 3 people\" without a write for every reader?"
+  ]
+}
