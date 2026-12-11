@@ -110,16 +110,16 @@ function play(setup: RoundSetup): void {
     h('button', { class: 'control drop', onclick: () => dispatch({ type: 'drop' }) }, icon('drop'), 'Drop'),
     h('button', { class: 'control', 'aria-label': 'Move right', onclick: () => dispatch({ type: 'right' }) }, icon('right')),
   );
+  const playArea = h('div', { class: 'play' }, h('div', { class: 'board-wrap' }, board.heads, board.el, message, controls), design.el);
   top.pause.addEventListener('click', () => setPaused(true));
-  app.replaceChildren(
-    h(
-      'section',
-      { class: 'game' },
-      top.el,
-      h('div', { class: 'play' }, h('div', { class: 'board-wrap' }, board.heads, board.el, message, controls), design.el),
-      overlay,
-    ),
-  );
+  app.replaceChildren(h('section', { class: 'game' }, top.el, playArea, overlay));
+
+  /** While a card is open, everything behind it is out of reach for focus, clicks and screen readers. */
+  function setBackgroundInert(on: boolean): void {
+    for (const el of [document.querySelector('header.site'), document.querySelector('footer.site'), top.el, playArea]) {
+      if (el instanceof HTMLElement) el.inert = on;
+    }
+  }
 
   function render(): void {
     top.update(state, scenario, setup);
@@ -129,6 +129,7 @@ function play(setup: RoundSetup): void {
 
   function showCard(): void {
     overlay.replaceChildren(interviewerCard(scenario, state.wave, () => dispatch({ type: 'continue' })));
+    setBackgroundInert(true);
     announce(`Wave ${state.wave + 1}. ${scenario.waves[state.wave].interviewer}`);
   }
 
@@ -137,9 +138,11 @@ function play(setup: RoundSetup): void {
     paused = p;
     if (p) {
       overlay.replaceChildren(pauseCard(() => setPaused(false), showStart));
+      setBackgroundInert(true);
       announce('Paused.');
     } else {
       overlay.replaceChildren();
+      setBackgroundInert(false);
       last = performance.now();
       acc = 0;
       announce('Resumed.');
@@ -151,6 +154,7 @@ function play(setup: RoundSetup): void {
       switch (e.type) {
         case 'wave-started':
           overlay.replaceChildren();
+          setBackgroundInert(false);
           break;
         case 'spawned': {
           acc = 0;
@@ -274,6 +278,7 @@ function play(setup: RoundSetup): void {
     window.clearTimeout(endTimer);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisibility);
+    setBackgroundInert(false);
     stopRound = null;
   };
 
