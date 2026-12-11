@@ -168,6 +168,7 @@ function play(setup: RoundSetup): void {
     if (ended || state.phase !== 'placing' || p === paused) return;
     paused = p;
     if (p) {
+      board.cancel();
       overlay.replaceChildren(pauseCard(() => setPaused(false), showStart));
       setBackgroundInert(true);
       announce('Paused.');
@@ -239,6 +240,7 @@ function play(setup: RoundSetup): void {
 
   function finish(result: Result): void {
     ended = true;
+    board.cancel();
     const saved = recordResult(store, setup, state.score);
     const text = shareText({
       round: setup.kind === 'daily' ? { kind: 'daily', day: setup.day } : { kind: 'practice' },
