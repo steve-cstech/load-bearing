@@ -393,7 +393,8 @@ label.check {
 @media (min-width: 720px) {
   .board {
     grid-template-columns: minmax(64px, 0.55fr) repeat(4, minmax(0, 1fr));
-    gap: 14px;
+    /* Room between the columns for several arrows to run side by side. */
+    gap: 22px;
     min-height: 300px;
   }
   .users {
@@ -411,13 +412,15 @@ label.check {
   .zone-parts {
     flex-direction: column;
     flex-wrap: nowrap;
+    gap: 18px;
   }
 }
 
+/* Above the zones and parts: the router keeps every line out of the boxes, so a line drawn over one is a bug. */
 .arrows {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 3;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -428,6 +431,13 @@ label.check {
   fill: none;
   stroke: var(--muted);
   stroke-width: 1.5;
+}
+
+/* The board's own colour, a little wider than the line, so a line reads clearly over a zone's border or another line. */
+.arrows .halos path {
+  stroke: color-mix(in srgb, var(--surface) 70%, var(--paper));
+  stroke-width: 5;
+  stroke-linejoin: round;
 }
 
 .arrows marker path {

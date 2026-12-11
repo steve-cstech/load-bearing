@@ -1,7 +1,7 @@
 import { USERS, type Content, type ScenarioContent } from '../content/model';
 import { placedConcepts, type GameState } from '../engine/game';
 import { LANES, type Lane, type Mode, type Tile } from '../engine/types';
-import { arrowPath, visibleArrows, type Rect } from './arrows';
+import { arrowKey, routeArrows, visibleArrows, type Rect } from './arrows';
 import { h, svg } from './dom';
 import { icon } from './icons';
 import { dragEnd, isDrag, zoneAt, zoneKey } from './input';
@@ -54,6 +54,8 @@ export class DesignBoard {
   private readonly zones: HTMLElement[];
   private readonly zoneParts = new Map<Lane, HTMLElement>();
   private readonly tray: HTMLElement | null;
+  /** Under the lines: each line again, wider and in the board's colour, so a line reads clearly where it crosses. */
+  private readonly halos: SVGGElement;
   private readonly arrows: SVGGElement;
   private readonly markerId = `arrowhead-${++boards}`;
   private readonly trayParts = new Map<number, HTMLButtonElement>();
@@ -95,13 +97,14 @@ export class DesignBoard {
         parts,
       );
     });
+    this.halos = svg('g', { class: 'halos' });
     this.arrows = svg('g');
     const marker = svg(
       'marker',
       { id: this.markerId, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' },
       svg('path', { d: 'M0 0L10 5L0 10z' }),
     );
-    const layer = svg('svg', { class: 'arrows', 'aria-hidden': 'true' }, svg('defs', {}, marker), this.arrows);
+    const layer = svg('svg', { class: 'arrows', 'aria-hidden': 'true' }, svg('defs', {}, marker), this.halos, this.arrows);
     this.board = h('div', { class: 'board' }, this.users, ...this.zones);
     this.board.append(layer);
     this.tray = handlers ? h('div', { class: 'tray', role: 'group', 'aria-label': 'Parts for this wave' }) : null;
@@ -317,24 +320,39 @@ export class DesignBoard {
     if (this.frame === 0) this.frame = requestAnimationFrame(() => this.drawArrows());
   }
 
-  /** Measures the Users box and each placed part against the board, and draws the arrows between them. */
+  /**
+   * Measures the Users box, each placed part and each zone's label against the board, routes the arrows between the
+   * boxes around every other box, and draws them.
+   */
   private drawArrows(): void {
     this.frame = 0;
     if (!this.state) return;
     const box = this.board.getBoundingClientRect();
     const left = box.left + this.board.clientLeft;
     const top = box.top + this.board.clientTop;
-    const rect = (el: Element): Rect => {
+    const rect = (el: Element | Range): Rect => {
       const r = el.getBoundingClientRect();
       return { x: r.left - left, y: r.top - top, w: r.width, h: r.height };
     };
-    const ends = new Map<string, Element>([[USERS, this.users], ...this.placedParts]);
-    const paths = visibleArrows(this.scenario, placedConcepts(this.state)).flatMap((a) => {
-      const from = ends.get(a.from);
-      const to = ends.get(a.to);
-      if (!from || !to) return [];
-      return [svg('path', { d: arrowPath(rect(from), rect(to)), 'marker-end': `url(#${this.markerId})` })];
+    // A zone's label as drawn, its icon and words, not the whole width of its head.
+    const label = (head: Element): Rect => {
+      const range = document.createRange();
+      range.selectNodeContents(head);
+      return rect(range);
+    };
+    const boxes = new Map<string, Rect>([[USERS, rect(this.users)]]);
+    for (const [id, el] of this.placedParts) boxes.set(id, rect(el));
+    const labels = this.zones.map((z) => label(z.querySelector('.zone-head')!));
+    const bounds = { x: 0, y: 0, w: this.board.clientWidth, h: this.board.clientHeight };
+    const arrows = visibleArrows(this.scenario, placedConcepts(this.state));
+    const routes = routeArrows(boxes, arrows, bounds, labels);
+    const drawn = arrows.flatMap((a) => {
+      const d = routes.get(arrowKey(a));
+      return d === undefined ? [] : [{ key: arrowKey(a), d }];
     });
-    this.arrows.replaceChildren(...paths);
+    this.halos.replaceChildren(...drawn.map(({ d }) => svg('path', { d })));
+    this.arrows.replaceChildren(
+      ...drawn.map(({ key, d }) => svg('path', { d, 'data-arrow': key, 'marker-end': `url(#${this.markerId})` })),
+    );
   }
 }
