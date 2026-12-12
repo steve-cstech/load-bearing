@@ -195,18 +195,15 @@ function place(s: GameState, uid: number, zone: Lane): StepResult {
     return { state: next, events: [{ type: 'bounced', tile, zone, miss, points: score - s.score }] };
   }
 
-  // The need is met, so every part that would answer it, in any cloud, leaves the tray. Each is logged as rightly
-  // left, with what it was before this placement, so the debrief lists every part the player saw.
+  // The need is met, so every part that would answer it, in any cloud, leaves the tray.
   const placed = new Set(placedConcepts(s));
   const met = s.scenario.waves[s.wave].needs.filter((n) => !isNeedMet(n, placed) && answers(n, tile.concept));
-  const taken = (t: Tile) => t.uid !== uid && met.some((n) => answers(n, t.concept));
-  const gone = s.tray.filter(taken).map((t): Decision => ({ wave: s.wave, tile: t, outcome: classify(s, t), zone: null, correct: true }));
   const next: GameState = {
     ...s,
-    tray: s.tray.filter((t) => t.uid !== uid && !taken(t)),
+    tray: s.tray.filter((t) => t.uid !== uid && !met.some((n) => answers(n, t.concept))),
     placed: [...s.placed, { tile, zone, wave: s.wave }],
     score: s.score + POINTS.place,
-    log: [...log, ...gone],
+    log,
   };
   const events: GameEvent[] = [{ type: 'placed', tile, zone, points: POINTS.place }];
   if (allNeedsMet(next)) return clearWave(next, events);
