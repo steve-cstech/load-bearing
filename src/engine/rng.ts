@@ -4,7 +4,7 @@
  */
 
 /** The first daily round. Day numbers count from 1 on this date. */
-export const LAUNCH_DATE = '2026-12-11';
+const LAUNCH_DATE = '2026-12-11';
 
 const DAY_MS = 86_400_000;
 

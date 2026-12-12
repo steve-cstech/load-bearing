@@ -21,7 +21,7 @@ export const WAVE_MS = 60_000;
 export const WARN_MS = 10_000;
 
 /** Points for each event in a round. */
-export const POINTS = { place: 100, mistake: -25, waveClear: 200, cleanWave: 100 } as const;
+const POINTS = { place: 100, mistake: -25, waveClear: 200, cleanWave: 100 } as const;
 
 export interface Placement {
   tile: Tile;

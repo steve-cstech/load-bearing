@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { content, rawContent } from '../src/content';
-import { assembleContent, toCatalogue, toEngineScenario, USERS, wrapLines, type RawContent } from '../src/content/model';
+import { content } from '../src/content';
+import { assembleContent, toCatalogue, toEngineScenario, USERS, type RawContent } from '../src/content/model';
+import { rawContent } from '../src/content/raw';
 import { parseContent } from '../src/content/schema';
 import { classify, newGame, step, type Action, type GameState } from '../src/engine/game';
 import { CLOUDS, LANES, type Cloud, type Mode } from '../src/engine/types';
 import { visibleArrows } from '../src/ui/arrows';
 
 const MODES: Mode[] = ['aws', 'azure', 'gcp', 'any'];
+
+/** Greedy word wrap at `width` characters, as a tile would wrap a name. A word longer than `width` gets a line of its own. */
+function wrapLines(textToWrap: string, width: number): string[] {
+  const lines: string[] = [];
+  for (const word of textToWrap.split(/\s+/)) {
+    const last = lines.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= width) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
 
 /** A minimal valid content set to break one field at a time. */
 function minimal(): RawContent {
