@@ -41,7 +41,7 @@ There are three layers. The engine knows nothing about the DOM or about display 
 
 ### Adding a scenario
 
-Add a JSON file to `src/content/scenarios/`, import it in `src/content/raw.ts`, and add any new concepts (with each cloud's docs link and checked date) to `concepts.json`. Defensible answers go in `alsoAccepted`, never in the decoys. Then run `npm test`, `npm run check:links` and `npm run content:review`. (The README says to import the new file in `index.ts`, but the imports now live in `raw.ts`.)
+Add a JSON file to `src/content/scenarios/`, import it in `src/content/raw.ts` and add it to `scenarios`, and add any new concepts (with each cloud's docs link and checked date) to `concepts.json`. Defensible answers go in `alsoAccepted`, never in the decoys. Then run `npm test`, `npm run check:links` and `npm run content:review`.
 
 ## Repo notes
 
