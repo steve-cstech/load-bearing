@@ -48,15 +48,15 @@ function inTray(s: GameState, concept: string): Tile {
 }
 
 const zoneOf = (concept: string): Lane => catalogue.concepts[concept].lane;
-const place = (s: GameState, t: Tile, zone: Lane = zoneOf(t.concept)): Action => ({ type: 'place', uid: t.uid, zone });
-const placeConcept = (s: GameState, concept: string) => run(s, place(s, inTray(s, concept)));
+const place = (t: Tile, zone: Lane = zoneOf(t.concept)): Action => ({ type: 'place', uid: t.uid, zone });
+const placeConcept = (s: GameState, concept: string) => run(s, place(inTray(s, concept)));
 
 /** Every wave played right: continue between waves, place the first needed part in its zone. */
 function perfect(s: GameState, limit = 200): { state: GameState; events: GameEvent[] } {
   const events: GameEvent[] = [];
   for (let i = 0; i < limit && s.phase !== 'over'; i++) {
     const t = s.tray.find((x) => classify(s, x) === 'needed');
-    const r = run(s, s.phase === 'between' || !t ? { type: 'continue' } : place(s, t));
+    const r = run(s, s.phase === 'between' || !t ? { type: 'continue' } : place(t));
     s = r.state;
     events.push(...r.events);
   }
@@ -134,7 +134,7 @@ describe('placing', () => {
   it('places a needed part in its own zone for 100', () => {
     const s = begin();
     const lb = inTray(s, 'lb');
-    const { state, events } = run(s, place(s, lb, 'edge'));
+    const { state, events } = run(s, place(lb, 'edge'));
     expect(state.placed).toEqual([{ tile: lb, zone: 'edge', wave: 0 }]);
     expect(state.tray.some((t) => t.uid === lb.uid)).toBe(false);
     expect(state.score).toBe(100);
@@ -146,7 +146,7 @@ describe('placing', () => {
   it('bounces a needed part in the wrong zone as wrong-zone, −25, and keeps it in the tray', () => {
     const s = placeConcept(begin(), 'lb').state;
     const api = inTray(s, 'api');
-    const { state, events } = run(s, place(s, api, 'data'));
+    const { state, events } = run(s, place(api, 'data'));
     expect(state.tray).toContainEqual(api);
     expect(state.placed.map((p) => p.tile.concept)).toEqual(['lb']);
     expect(state.mistakes).toBe(1);
@@ -176,17 +176,17 @@ describe('placing', () => {
   it('never takes a wave’s mistakes below the score it started with', () => {
     const s = begin();
     const lb = inTray(s, 'lb');
-    const { state } = run(s, place(s, lb, 'data'), place(s, lb, 'async'), place(s, lb, 'services'));
+    const { state } = run(s, place(lb, 'data'), place(lb, 'async'), place(lb, 'services'));
     expect(state.mistakes).toBe(3);
     expect(state.score).toBe(0);
 
     // In a later wave the floor is that wave's starting score, not 0.
-    let later = run(s, ...['lb', 'api', 'idgen', 'kv'].map((c) => place(s, inTray(s, c))), { type: 'continue' }).state;
+    let later = run(s, ...['lb', 'api', 'idgen', 'kv'].map((c) => place(inTray(s, c))), { type: 'continue' }).state;
     expect(later.wave).toBe(1);
     const start = later.score;
     expect(later.waveStart).toBe(start);
     const cache = inTray(later, 'cache');
-    later = run(later, place(later, cache, 'edge'), place(later, cache, 'edge')).state;
+    later = run(later, place(cache, 'edge'), place(cache, 'edge')).state;
     expect(later.score).toBe(start);
   });
 
@@ -199,7 +199,7 @@ describe('placing', () => {
   it('placing an accepted alternative meets the need and takes the other choices out of the tray', () => {
     const { state: s } = withTile(begin(), 'kv', 'azure');
     const sql = inTray(s, 'sql');
-    const { state, events } = run(s, place(s, sql, 'data'));
+    const { state, events } = run(s, place(sql, 'data'));
     expect(events).toEqual([{ type: 'placed', tile: sql, zone: 'data', points: 100 }]);
     expect(placedConcepts(state)).toEqual(['sql']);
     expect(state.tray.some((t) => t.concept === 'kv' || t.concept === 'sql')).toBe(false);
@@ -214,7 +214,7 @@ describe('clearing waves', () => {
     // Placing a need also takes its other-cloud copies and alternatives out of the tray.
     const leftovers = s.tray.filter((t) => !['lb', 'api', 'idgen', 'kv', 'sql'].includes(t.concept));
     expect(leftovers.length).toBeGreaterThan(0);
-    const { state, events } = run(s, ...['lb', 'api', 'idgen', 'kv'].map((c) => place(s, inTray(s, c))));
+    const { state, events } = run(s, ...['lb', 'api', 'idgen', 'kv'].map((c) => place(inTray(s, c))));
     expect(events.at(-1)).toEqual({ type: 'wave-cleared', wave: 0, clean: true, points: 300 });
     expect(state.score).toBe(400 + 300);
     expect(state.phase).toBe('between');
@@ -226,7 +226,7 @@ describe('clearing waves', () => {
     expect(leftoverLog.every((d) => d.correct && d.outcome !== 'needed')).toBe(true);
 
     const lb = inTray(s, 'lb');
-    const messy = run(s, place(s, lb, 'data'), ...['lb', 'api', 'idgen', 'kv'].map((c) => place(s, inTray(s, c))));
+    const messy = run(s, place(lb, 'data'), ...['lb', 'api', 'idgen', 'kv'].map((c) => place(inTray(s, c))));
     expect(messy.events.at(-1)).toEqual({ type: 'wave-cleared', wave: 0, clean: false, points: 200 });
     expect(messy.state.waves).toEqual([{ mistakes: 1, result: 'cleared' }]);
   });
@@ -294,7 +294,7 @@ describe('determinism', () => {
     const play = () => {
       const s = begin(true, 42);
       const lb = inTray(s, 'lb');
-      return run(s, place(s, lb, 'data'), place(s, lb), { type: 'tick', ms: 500 }, place(s, inTray(s, 'sql'))).state;
+      return run(s, place(lb, 'data'), place(lb), { type: 'tick', ms: 500 }, place(inTray(s, 'sql'))).state;
     };
     expect(play()).toEqual(play());
     expect(perfect(fresh(true, 7))).toEqual(perfect(fresh(true, 7)));

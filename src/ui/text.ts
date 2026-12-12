@@ -24,7 +24,7 @@ export function conceptName(content: Content, id: string): string {
 }
 
 /** The tile's cloud short name, or null where it shows the concept only. */
-export function shortName(content: Content, tile: Tile): string | null {
+function shortName(content: Content, tile: Tile): string | null {
   const c = content.concepts.get(tile.concept);
   if (!c || tile.from === null) return null;
   const m = c.clouds[tile.from];

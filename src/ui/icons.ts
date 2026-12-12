@@ -2,7 +2,7 @@
 const svg = (body: string) =>
   `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 
-export const ICONS = {
+const ICONS = {
   /** Edge: traffic arriving through a door. */
   edge: svg('<path d="M2 8h7"/><path d="M6.5 5.5 9 8l-2.5 2.5"/><path d="M11 2.5h2.5v11H11"/>'),
   /** Services: a box of code. */

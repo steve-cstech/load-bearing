@@ -13,7 +13,7 @@ const GRADE_WORDS: Record<Grade, string> = { clean: 'clean', some: '1 or 2 mista
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 2026-12-11 → 11 Dec 2026. */
-export function shortDate(iso: string): string {
+function shortDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }

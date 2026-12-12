@@ -22,7 +22,7 @@ export function ownsKey(tagName: string, key: string, focus: Focus): boolean {
 }
 
 /** Movement in px before a press on a part becomes a drag. */
-export const DRAG_START_PX = 8;
+const DRAG_START_PX = 8;
 
 export interface DOMRectLike {
   left: number;
