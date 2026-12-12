@@ -14,11 +14,13 @@ npm run lint              # eslint
 npm run typecheck         # two tsc passes: tsconfig.json (src + test) and tsconfig.node.json (scripts + node-only tests)
 npm test                  # vitest run (test/**/*.test.ts)
 npm run build             # validates content first (scripts/validate-content.ts), then vite build
+npm run test:e2e          # builds, then plays the built site in Chromium via Playwright (e2e/e2e.ts)
+npm run test:e2e -- "^timer"            # only the end-to-end tests whose names match the regex
 npx vitest run test/game.test.ts        # one file
 npx vitest run -t "part of a test name" # one test
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, test and build on every push. The Pages deploy runs `npm test` before building, because most content rules live in the tests and not in the build's validation.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, test, build and test:e2e on every push. The end-to-end tests need Playwright's Chromium (`npx playwright install chromium`); they run the engine alongside the page as an oracle, use Playwright's fake clock for the timer, and leave a screenshot of each failure in `.cache/e2e/`. The Pages deploy runs `npm test` before building, because most content rules live in the tests and not in the build's validation.
 
 Local-only scripts:
 - `npm run check:links`: fetches every vendor docs link and writes `.cache/link-check.json`. It is kept out of CI because vendor sites make it flaky.
