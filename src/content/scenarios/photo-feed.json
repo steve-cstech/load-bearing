@@ -18,8 +18,7 @@
       ],
       "decoys": [
         { "concept": "graph-db", "reason": "Following is one hop, which a follows table answers. A graph database pays off for many-hop queries." },
-        { "concept": "kubernetes", "reason": "One service at this size doesn’t need a cluster; a managed container service runs it." },
-        { "concept": "event-stream", "reason": "Nothing needs a replayable log of events yet." }
+        { "concept": "kubernetes", "reason": "One service at this size doesn’t need a cluster; a managed container service runs it." }
       ]
     },
     {
@@ -40,7 +39,11 @@
       "label": "Speed",
       "interviewer": "The feed must load in under 200 ms.",
       "needs": [
-        { "concept": "message-queue", "reason": "Posting puts a fan-out job on a queue, so the poster doesn’t wait while every feed updates." },
+        {
+          "concept": "message-queue",
+          "reason": "Posting puts a fan-out job on a queue, so the poster doesn’t wait while every feed updates.",
+          "alsoAccepted": [{ "concept": "event-stream", "reason": "Also fine: each post goes onto a stream, and the fan-out workers read it at their own pace." }]
+        },
         { "concept": "fan-out-workers", "reason": "Workers copy each new post into followers’ stored feeds, so reading a feed is one quick lookup." }
       ],
       "decoys": [

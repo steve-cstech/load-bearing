@@ -115,7 +115,7 @@
       "lane": "services",
       "description": "A proxy beside every service that handles retries, encryption and traffic rules between services.",
       "clouds": {
-        "aws": { "none": "AWS ended support for App Mesh on 30 September 2026; on AWS you would run Istio or Linkerd yourself." },
+        "aws": { "none": "AWS ended support for App Mesh on 30 September 2026; on AWS you would use ECS Service Connect or VPC Lattice, or run Istio or Linkerd yourself." },
         "azure": { "name": "Istio-based service mesh add-on for AKS", "short": "Istio add-on", "docs": "https://learn.microsoft.com/en-us/azure/aks/istio-about", "checked": "2026-12-11" },
         "gcp": { "name": "Cloud Service Mesh", "short": "Service Mesh", "docs": "https://docs.cloud.google.com/service-mesh/docs/overview", "checked": "2026-12-11" }
       }
