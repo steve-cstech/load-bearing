@@ -156,10 +156,17 @@ describe('the shipped content', () => {
     for (const c of [...concepts, ...content.jokes]) expect(c.tile.length, c.id).toBeLessThanOrEqual(15);
   });
 
-  it('needs no concept twice in a scenario, counting accepted alternatives', () => {
+  it('needs no concept twice in a scenario, except an accepted alternative that a later wave needs', () => {
     for (const s of content.scenarios) {
-      const ids = s.waves.flatMap((w) => w.needs.flatMap((n) => [n.concept, ...n.alsoAccepted.map((a) => a.concept)]));
-      expect(ids.length, s.id).toBe(new Set(ids).size);
+      const needs = s.waves.flatMap((w) => w.needs.map((n) => n.concept));
+      expect(needs.length, s.id).toBe(new Set(needs).size);
+      // An alternative may be needed later (placing it early meets that need too), but never earlier or twice.
+      const alternatives = s.waves.flatMap((w, wi) => w.needs.flatMap((n) => n.alsoAccepted.map((a) => ({ id: a.concept, wi }))));
+      expect(alternatives.length, s.id).toBe(new Set(alternatives.map((a) => a.id)).size);
+      for (const a of alternatives) {
+        const neededIn = s.waves.findIndex((w) => w.needs.some((n) => n.concept === a.id));
+        expect(neededIn === -1 || neededIn > a.wi, `${s.id}: ${a.id}`).toBe(true);
+      }
     }
   });
 

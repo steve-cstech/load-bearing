@@ -26,7 +26,11 @@
       "label": "Viral",
       "interviewer": "A link went viral: reads are now 100 times writes, and someone is bulk-creating spam links.",
       "needs": [
-        { "concept": "cache", "reason": "With 100 reads for every write, keeping the hot codes in memory saves most of the database reads." },
+        {
+          "concept": "cache",
+          "reason": "With 100 reads for every write, keeping the hot codes in memory saves most of the database reads.",
+          "alsoAccepted": [{ "concept": "cdn", "reason": "Also fine: a CDN can cache the redirects for hot links at the edge, so most clicks never reach the database." }]
+        },
         { "concept": "rate-limiter", "reason": "Capping how fast one client can create links stops the bulk spam." }
       ],
       "decoys": [

@@ -82,7 +82,7 @@ Where a cloud has no managed service, as with an ID generator, the game says so 
 - **Nothing leaves the browser.** It's a static page on GitHub Pages: no backend, accounts, cookies or analytics.
   The chosen cloud, best scores and the daily streak are kept in `localStorage`.
 
-145 tests across the engine, content, UI logic and link checker. CI runs lint, typecheck, tests and the build on
+146 tests across the engine, content, UI logic and link checker. CI runs lint, typecheck, tests and the build on
 every push. The Pages workflow deploys from `main`, and runs the tests again before it builds.
 
 ## Adding a scenario

@@ -110,6 +110,24 @@ describe('starting a round', () => {
     expect(second.state.result).toBe('offer');
     expect(second.events.map((e) => e.type)).toEqual(['wave-started', 'wave-cleared', 'round-over']);
   });
+
+  it('still needs a later wave’s part when the earlier wave was met another way', () => {
+    const twice: Scenario = {
+      id: 'twice',
+      waves: [
+        { needs: [{ concept: 'kv', alsoAccepted: ['sql'] }], decoys: [] },
+        { needs: [{ concept: 'sql', alsoAccepted: [] }], decoys: [] },
+      ],
+    };
+    const first = run(fresh(true, 1, twice), { type: 'continue' }).state;
+    const afterKv = placeConcept(first, 'kv').state;
+    // Meeting the need takes the alternative out of the tray, so it is never judged in this wave.
+    expect(afterKv.log.some((d) => d.tile.concept === 'sql')).toBe(false);
+    const second = run(afterKv, { type: 'continue' }).state;
+    expect(second.phase).toBe('placing');
+    expect(classify(second, inTray(second, 'sql'))).toBe('needed');
+    expect(placeConcept(second, 'sql').state.result).toBe('offer');
+  });
 });
 
 describe('placing', () => {
