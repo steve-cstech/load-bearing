@@ -1,16 +1,14 @@
 import type { Content, ScenarioContent } from '../content/model';
 import { WAVE_MS, placedConcepts, type GameState, type Placement, type Result } from '../engine/game';
-import { formatPoints, waveGrades, type Grade } from '../engine/scoring';
+import { GRADE_MARK, formatPoints, waveGrades, type Grade } from '../engine/scoring';
 import { isNeedMet } from '../engine/tray';
-import { CLOUDS, LANES, type Mode } from '../engine/types';
+import { CLOUDS, LANES, MODES, type Mode } from '../engine/types';
 import { DesignBoard, partEl } from './board';
 import { h } from './dom';
 import { icon } from './icons';
 import type { RoundSetup } from './round';
 import { CLOUD_LABEL, MODE_NAME, ZONE_LABEL, arrowLines, conceptName, decisionLine, feedback, resultHeadline, tileFace } from './text';
 
-const MODES: Mode[] = ['aws', 'azure', 'gcp', 'any'];
-const GRADE_MARK: Record<Grade, string> = { clean: '🟩', some: '🟨', heavy: '🟥', boom: '💥', none: '⬜' };
 const GRADE_WORDS: Record<Grade, string> = { clean: 'clean', some: '1 or 2 mistakes', heavy: '3 or more mistakes', boom: 'out of time', none: 'not reached' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -20,12 +18,19 @@ export function shortDate(iso: string): string {
   return `${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+export interface PracticePick {
+  scenario: string;
+  timed: boolean;
+}
+
 export interface StartOptions {
   content: Content;
   mode: Mode;
   daily: RoundSetup;
   streak: number;
-  onMode(mode: Mode): void;
+  /** The Practice panel's picks, kept when a cloud change redraws the screen. */
+  practice: PracticePick;
+  onMode(mode: Mode, practice: PracticePick): void;
   onDaily(): void;
   onPractice(scenario: string, timed: boolean): void;
 }
@@ -34,6 +39,8 @@ export function startScreen(o: StartOptions): HTMLElement {
   const dailyScenario = o.content.scenarios.find((s) => s.id === o.daily.scenario)!;
   const select = h('select', { id: 'scenario' }, ...o.content.scenarios.map((s) => h('option', { value: s.id }, s.title)));
   const untimed = h('input', { type: 'checkbox', id: 'untimed' });
+  select.value = o.practice.scenario;
+  untimed.checked = !o.practice.timed;
   return h(
     'section',
     { class: 'start' },
@@ -50,7 +57,7 @@ export function startScreen(o: StartOptions): HTMLElement {
       ...MODES.map((m) =>
         h(
           'button',
-          { class: 'cloud', 'aria-pressed': String(m === o.mode), onclick: () => o.onMode(m) },
+          { class: 'cloud', 'aria-pressed': String(m === o.mode), onclick: () => o.onMode(m, { scenario: select.value, timed: !untimed.checked }) },
           h('span', { class: 'cloud-name' }, MODE_NAME[m]),
           h('span', { class: 'cloud-hint' }, m === 'any' ? 'Concepts only' : 'Real service names'),
         ),
@@ -132,7 +139,7 @@ export function hud(): { el: HTMLElement; update(state: GameState, scenario: Sce
 }
 
 /** The architecture so far, zone by zone, then the arrows between the parts as text. */
-export function designPanel(content: Content, scenario: ScenarioContent, mode: Mode): { el: HTMLElement; update(state: GameState): void } {
+export function designPanel(content: Content, scenario: ScenarioContent): { el: HTMLElement; update(state: GameState): void } {
   const lists = LANES.map(() => h('ul', {}));
   const arrows = h('ul', { class: 'design-arrows' });
   const el = h(
@@ -152,13 +159,13 @@ export function designPanel(content: Content, scenario: ScenarioContent, mode: M
         const items = state.placed
           .filter((p) => p.zone === lane)
           .map((p) => {
-            const face = tileFace(p.tile, mode, content);
+            const face = tileFace(p.tile, content);
             const name = conceptName(content, p.tile.concept);
             return h('li', {}, face.small === null ? name : `${face.big} · ${name}`);
           });
         lists[i].replaceChildren(...(items.length > 0 ? items : [h('li', { class: 'muted' }, 'Nothing yet')]));
       });
-      const lines = arrowLines(content, scenario, mode, state.placed).map((line) => h('li', {}, line));
+      const lines = arrowLines(content, scenario, state.placed).map((line) => h('li', {}, line));
       arrows.replaceChildren(...(lines.length > 0 ? lines : [h('li', { class: 'muted' }, 'None yet')]));
     },
   };
@@ -235,10 +242,10 @@ export function debrief(o: DebriefOptions): HTMLElement {
   const placed = o.state.placed;
   // The final diagram, read-only: no tray and nothing to focus. Hidden from screen readers, which get the same parts
   // and arrows from the lists under it. Its observer goes when the player leaves the debrief.
-  const board = new DesignBoard(o.content, o.scenario, o.setup.mode, null);
+  const board = new DesignBoard(o.content, o.scenario, null);
   board.el.setAttribute('aria-hidden', 'true');
   board.render(o.state);
-  const arrows = arrowLines(o.content, o.scenario, o.setup.mode, placed);
+  const arrows = arrowLines(o.content, o.scenario, placed);
   const leave = (go: () => void) => () => {
     board.destroy();
     go();
@@ -255,7 +262,7 @@ export function debrief(o: DebriefOptions): HTMLElement {
         'ol',
         {},
         ...rows.map((d) => {
-          const face = tileFace(d.tile, o.setup.mode, o.content);
+          const face = tileFace(d.tile, o.content);
           return h(
             'li',
             { class: d.correct ? 'right' : 'wrong' },
@@ -352,7 +359,7 @@ export function gallery(content: Content): HTMLElement {
         { class: 'gallery-grid', 'data-mode': mode },
         h('h2', {}, MODE_NAME[mode]),
         ...ids.map((id) =>
-          h('div', { class: 'gallery-slot' }, partEl({ uid: 0, concept: id, from: mode === 'any' ? null : mode }, mode, content, 'gallery')),
+          h('div', { class: 'gallery-slot' }, partEl({ uid: 0, concept: id, from: mode === 'any' ? null : mode }, content, 'gallery')),
         ),
       ),
     ),

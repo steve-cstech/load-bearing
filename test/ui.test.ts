@@ -22,17 +22,17 @@ const d = (tile: Tile, outcome: Decision['outcome'], zone: Decision['zone'], cor
 
 describe('tileFace', () => {
   it('shows the cloud’s short name large and the concept small', () => {
-    expect(tileFace(t('cache'), 'aws', content)).toEqual({ big: 'ElastiCache', small: 'cache' });
+    expect(tileFace(t('cache'), content)).toEqual({ big: 'ElastiCache', small: 'cache' });
   });
 
   it('shows another cloud’s name on a wrong-cloud tile', () => {
-    expect(tileFace(t('key-value-db', 'azure'), 'aws', content)).toEqual({ big: 'Cosmos DB', small: 'key-value DB' });
+    expect(tileFace(t('key-value-db', 'azure'), content)).toEqual({ big: 'Cosmos DB', small: 'key-value DB' });
   });
 
   it('shows the concept only in Any cloud mode, or where the cloud has no service', () => {
-    expect(tileFace(t('cache', null), 'any', content)).toEqual({ big: 'cache', small: null });
-    expect(tileFace(t('id-generator'), 'aws', content)).toEqual({ big: 'ID generator', small: null });
-    expect(tileFace(t('blockchain'), 'aws', content)).toEqual({ big: 'Blockchain', small: null });
+    expect(tileFace(t('cache', null), content)).toEqual({ big: 'cache', small: null });
+    expect(tileFace(t('id-generator'), content)).toEqual({ big: 'ID generator', small: null });
+    expect(tileFace(t('blockchain'), content)).toEqual({ big: 'Blockchain', small: null });
   });
 });
 
@@ -69,6 +69,7 @@ describe('feedback', () => {
   it('explains a wrong-cloud tile by naming both clouds', () => {
     expect(feedback(d(t('key-value-db', 'azure'), 'wrong-cloud', 'data', false), ctx())).toBe('Cosmos DB is Azure’s. This is an AWS round.');
     expect(feedback(d(t('key-value-db', 'gcp'), 'wrong-cloud', null, true), ctx())).toBe('Good call: Firestore is Google Cloud’s. This is an AWS round.');
+    expect(feedback(d(t('key-value-db', 'aws'), 'wrong-cloud', 'data', false), { ...ctx(), mode: 'gcp' })).toBe('DynamoDB is AWS’s. This is a Google Cloud round.');
   });
 
   it('says you already have one', () => {
@@ -96,9 +97,9 @@ describe('placedText, rightAnswer and resultHeadline', () => {
 
   it('arrowLines names each end as its box does, from Users outwards: the cloud’s short name, or the concept where there is none', () => {
     const at = (concept: string, zone: Decision['zone'] & string, from: Tile['from'] = 'aws') => ({ tile: t(concept, from), zone, wave: 0 });
-    expect(arrowLines(content, shortener, 'aws', [at('load-balancer', 'edge'), at('app-service', 'services')])).toEqual(['Users → ELB', 'ELB → ECS']);
-    expect(arrowLines(content, shortener, 'any', [at('load-balancer', 'edge', null)])).toEqual(['Users → load balancer']);
-    expect(arrowLines(content, shortener, 'aws', [])).toEqual([]);
+    expect(arrowLines(content, shortener, [at('load-balancer', 'edge'), at('app-service', 'services')])).toEqual(['Users → ELB', 'ELB → ECS']);
+    expect(arrowLines(content, shortener, [at('load-balancer', 'edge', null)])).toEqual(['Users → load balancer']);
+    expect(arrowLines(content, shortener, [])).toEqual([]);
   });
 
   it('words each ending', () => {
@@ -175,6 +176,15 @@ describe('storage', () => {
     expect(store.data.get('lb2.best.url-shortener.aws')).toBe('300');
   });
 
+  it('keeps untimed bests apart from timed ones', () => {
+    const store = memory();
+    const timed = { kind: 'practice' as const, scenario: 'url-shortener', mode: 'aws' as const, seed: 1, timed: true };
+    expect(recordResult(store, { ...timed, timed: false }, 900)).toEqual({ best: 900, newBest: true, streak: null });
+    expect(recordResult(store, timed, 300)).toEqual({ best: 300, newBest: true, streak: null });
+    expect(store.data.get('lb2.best.url-shortener.aws')).toBe('300');
+    expect(store.data.get('lb2.best.url-shortener.aws.untimed')).toBe('900');
+  });
+
   it('keeps playing when storage is blocked', () => {
     const broken: Store = {
       getItem: () => {
@@ -243,6 +253,16 @@ describe('shareOrCopy', () => {
     };
     expect(await shareOrCopy('hi', flaky, true)).toBe('copied');
     expect(await shareOrCopy('hi', {}, false)).toBe('failed');
+  });
+
+  it('leaves the clipboard alone when the player cancels the share sheet', async () => {
+    const copied: string[] = [];
+    const cancelled = {
+      share: async () => Promise.reject(new DOMException('cancelled', 'AbortError')),
+      clipboard: { writeText: async (s: string) => void copied.push(s) },
+    };
+    expect(await shareOrCopy('hi', cancelled, true)).toBe('cancelled');
+    expect(copied).toEqual([]);
   });
 });
 

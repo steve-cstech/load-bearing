@@ -3,14 +3,19 @@ export interface ShareNavigator {
   clipboard?: { writeText(text: string): Promise<void> };
 }
 
-/** The share sheet on a touch device, else the clipboard; the clipboard too if sharing fails. */
-export async function shareOrCopy(text: string, nav: ShareNavigator, touch: boolean): Promise<'shared' | 'copied' | 'failed'> {
+/** The share sheet on a touch device, else the clipboard; the clipboard too if sharing fails, but not if the player cancels. */
+export async function shareOrCopy(
+  text: string,
+  nav: ShareNavigator,
+  touch: boolean,
+): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
   if (touch && nav.share) {
     try {
       await nav.share({ text });
       return 'shared';
-    } catch {
-      // Cancelled or refused: fall back to copying.
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') return 'cancelled';
+      // Refused: fall back to copying.
     }
   }
   if (nav.clipboard) {

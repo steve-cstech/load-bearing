@@ -4,7 +4,7 @@ import type { Mode } from './types';
 /** clean: no mistakes · some: 1–2 · heavy: 3+ · boom: out of time · none: not reached. */
 export type Grade = 'clean' | 'some' | 'heavy' | 'boom' | 'none';
 
-const GRADE_MARK: Record<Grade, string> = { clean: '🟩', some: '🟨', heavy: '🟥', boom: '💥', none: '⬜' };
+export const GRADE_MARK: Record<Grade, string> = { clean: '🟩', some: '🟨', heavy: '🟥', boom: '💥', none: '⬜' };
 
 export const MODE_LABEL: Record<Mode, string> = { aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud', any: 'Any cloud' };
 

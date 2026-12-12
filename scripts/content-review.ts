@@ -109,10 +109,11 @@ for (const j of content.jokes) out(`- **${j.name}** (${j.lane}): ${j.reason}`);
 out();
 out('## Generated reasons');
 out();
-out('- Needed later: "Premature: not at this scale yet. Needed in wave N (label)."');
-out('- Another cloud\'s name: "That\'s Azure\'s. This is an AWS round."');
-out('- A second copy: "You already have one."');
-out('- A needed piece in the wrong zone: "Right piece, wrong zone: it belongs in Data."');
+out('- Needed later: "Premature: not at this scale yet. <Part> is needed in wave N (label)." Left in the tray: "Good call: <Part> isn’t needed until wave N (label)."');
+out('- Another cloud’s name: "Cosmos DB is Azure’s. This is an AWS round." Left in the tray: "Good call: Cosmos DB is Azure’s. This is an AWS round."');
+out('- A second copy: "You already have one." Left in the tray: "Good call: you already have one."');
+out('- A needed piece in the wrong zone: "Right piece, wrong zone: <Part> belongs in Data."');
+out('- A decoy left in the tray: "Good call. <decoy reason>"');
 
 mkdirSync('docs/superpowers', { recursive: true });
 writeFileSync(OUT, `${lines.join('\n')}\n`);

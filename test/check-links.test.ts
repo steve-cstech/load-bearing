@@ -27,5 +27,6 @@ describe('pageTitle', () => {
     expect(pageTitle('<html><head><title>\n  What is Amazon S3? &amp; more\n</title></head></html>')).toBe('What is Amazon S3? & more');
     expect(pageTitle('<title>Cloud CDN &nbsp;|&nbsp; Google Cloud</title>')).toBe('Cloud CDN | Google Cloud');
     expect(pageTitle('<p>no title</p>')).toBe('');
+    expect(pageTitle('<title>AT&amp;lt;T &#8211; &#x2014; it&#39;s</title>')).toBe('AT&lt;T – — it\'s');
   });
 });

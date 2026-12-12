@@ -1,11 +1,9 @@
 import { dailySeed, dayNumber } from '../engine/rng';
-import type { Mode } from '../engine/types';
+import { MODES, type Mode } from '../engine/types';
 
 export type RoundSetup =
   | { kind: 'daily'; day: number; date: string; scenario: string; mode: Mode; seed: number; timed: true }
   | { kind: 'practice'; scenario: string; mode: Mode; seed: number; timed: boolean };
-
-const MODES: readonly Mode[] = ['aws', 'azure', 'gcp', 'any'];
 
 export function isMode(value: unknown): value is Mode {
   return typeof value === 'string' && (MODES as readonly string[]).includes(value);
