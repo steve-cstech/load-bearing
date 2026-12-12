@@ -99,7 +99,7 @@ function howToPlay(): HTMLElement {
       h('li', {}, 'Drag a part into its zone, or tap it then tap a zone, or use Tab, Enter and the arrow keys.'),
       h('li', {}, 'A wrong part bounces back and counts as a mistake.'),
       h('li', {}, 'A wave clears when every part it needs is in, and the arrows show how they connect.'),
-      h('li', {}, 'Timed waves give you 60 seconds.'),
+      h('li', {}, 'Timed waves give you 60 seconds. The clock turns red at 10.'),
       h('li', {}, 'P or Esc pauses.'),
     ),
   );

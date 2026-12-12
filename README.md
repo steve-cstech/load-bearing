@@ -23,7 +23,8 @@ Not affiliated with AWS, Microsoft or Google.
 - **A wrong part bounces back** to the tray, with the reason, and counts as a mistake. That includes a needed part in
   the wrong zone. Leaving a decoy in the tray is the right call.
 - **A wave clears** when every part it needs is in. Parts stay on the board, so the design grows wave by wave.
-- **The round ends** with an offer after the last wave, or when a timed wave's 60 seconds run out.
+- **The round ends** with an offer after the last wave, or when a timed wave's 60 seconds run out. At 10 seconds
+  left the clock turns red and screen readers hear a warning.
 - **The debrief** draws your final design and lists its parts and arrows. It also shows every decision with the
   right answer and the reason, and what an interviewer would ask next.
 
@@ -82,7 +83,7 @@ Where a cloud has no managed service, as with an ID generator, the game says so 
   The chosen cloud, best scores and the daily streak are kept in `localStorage`.
 
 145 tests across the engine, content, UI logic and link checker. CI runs lint, typecheck, tests and the build on
-every push, and deploys to GitHub Pages from `main`.
+every push. The Pages workflow deploys from `main`, and runs the tests again before it builds.
 
 ## Adding a scenario
 
@@ -91,7 +92,7 @@ every push, and deploys to GitHub Pages from `main`.
    decoys with a reason each. Defensible answers go in `alsoAccepted`, never in the decoys.
    Each scenario also lists its arrows as `edges`, and the tests check that every end is a needed part or `users`
    and that every needed part has an arrow.
-2. Import it in `src/content/index.ts`. Add any new concepts to `src/content/concepts.json`, with each cloud's
+2. Import it in `src/content/raw.ts` and add it to `scenarios`. Add any new concepts to `src/content/concepts.json`, with each cloud's
    service, its docs link and the date you checked it.
 3. Run `npm test`, then `npm run check:links`, then `npm run content:review` to write every answer to one table
    for review.
