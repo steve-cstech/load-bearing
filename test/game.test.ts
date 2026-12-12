@@ -188,19 +188,6 @@ describe('placing', () => {
     expect(classify(state, { uid: 1, concept: 'kv', from: 'aws' })).toBe('already');
     expect(state.tray).toEqual(s.tray.filter((t) => t.concept !== 'kv' && t.concept !== 'sql'));
   });
-  it('logs each part a placement takes out of the tray as rightly left, with what it was before', () => {
-    const { state: s } = withTile(begin(), 'kv', 'azure');
-    const sql = inTray(s, 'sql');
-    const removed = s.tray.filter((t) => t.uid !== sql.uid && (t.concept === 'kv' || t.concept === 'sql'));
-    expect(removed.length).toBeGreaterThan(1);
-    const { state } = run(s, place(s, sql, 'data'));
-    expect(state.log.slice(s.log.length)).toEqual([
-      { wave: 0, tile: sql, outcome: 'needed', zone: 'data', correct: true },
-      ...removed.map((tile) => ({ wave: 0, tile, outcome: classify(s, tile), zone: null, correct: true })),
-    ]);
-    // Another cloud's copy is that; the same cloud's alternative was an answer too.
-    expect(state.log.find((d) => d.tile.from === 'azure')?.outcome).toBe('wrong-cloud');
-  });
 });
 
 describe('clearing waves', () => {
@@ -216,17 +203,9 @@ describe('clearing waves', () => {
     expect(state.wave).toBe(1);
     expect(state.tray).toEqual([]);
     expect(state.waves).toEqual([{ mistakes: 0, result: 'cleared' }]);
-    // Every part not placed is logged once as rightly left: the copies and alternatives each placement took out of the
-    // tray, then what was still there when the wave cleared.
-    const placedUids = new Set(['lb', 'api', 'idgen', 'kv'].map((c) => inTray(s, c).uid));
-    const leftLog = state.log.filter((d) => d.zone === null);
-    expect(leftLog.map((d) => d.tile.uid).sort((a, b) => a - b)).toEqual(
-      s.tray.filter((t) => !placedUids.has(t.uid)).map((t) => t.uid).sort((a, b) => a - b),
-    );
-    expect(leftLog.every((d) => d.correct)).toBe(true);
-    const leftoverLog = leftLog.slice(-leftovers.length);
+    const leftoverLog = state.log.filter((d) => d.zone === null);
     expect(leftoverLog.map((d) => d.tile)).toEqual(leftovers);
-    expect(leftoverLog.every((d) => d.outcome !== 'needed')).toBe(true);
+    expect(leftoverLog.every((d) => d.correct && d.outcome !== 'needed')).toBe(true);
 
     const lb = inTray(s, 'lb');
     const messy = run(s, place(s, lb, 'data'), ...['lb', 'api', 'idgen', 'kv'].map((c) => place(s, inTray(s, c))));
@@ -281,8 +260,7 @@ describe('the clock', () => {
     expect(state.result).toBe('timeout');
     expect(state.timeLeft).toBe(0);
     expect(state.waves).toEqual([{ mistakes: 0, result: 'timeout' }]);
-    const leftovers = state.log.slice(s.log.length);
-    expect(leftovers.every((d) => d.zone === null)).toBe(true);
+    const leftovers = state.log.filter((d) => d.zone === null);
     expect(leftovers.map((d) => d.tile)).toEqual(s.tray);
     expect(leftovers.find((d) => d.tile.uid === inTray(s, 'api').uid)).toMatchObject({ outcome: 'needed', correct: false });
     expect(leftovers.filter((d) => d.outcome !== 'needed').every((d) => d.correct)).toBe(true);

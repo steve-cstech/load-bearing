@@ -181,6 +181,8 @@ export class DesignBoard {
   stop(): void {
     this.cancel({ silent: true });
     this.stopped = true;
+    // A press still held as the round ends can't become a drag afterwards.
+    this.press = null;
     for (const el of this.trayParts.values()) el.setAttribute('aria-disabled', 'true');
   }
 
