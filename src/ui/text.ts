@@ -1,11 +1,12 @@
 import { USERS, type Content, type ScenarioContent } from '../content/model';
+import { MODE_LABEL } from '../engine/scoring';
 import type { Decision, Placement, Result } from '../engine/game';
 import { LANES, type Cloud, type Lane, type Mode, type Tile } from '../engine/types';
 import { visibleArrows } from './arrows';
 
 export const ZONE_LABEL: Record<Lane, string> = { edge: 'Edge', services: 'Services', data: 'Data', async: 'Async' };
-export const CLOUD_LABEL: Record<Cloud, string> = { aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud' };
-export const MODE_NAME: Record<Mode, string> = { ...CLOUD_LABEL, any: 'Any cloud' };
+export const MODE_NAME: Record<Mode, string> = MODE_LABEL;
+export const CLOUD_LABEL: Record<Cloud, string> = MODE_LABEL;
 
 export interface TextContext {
   content: Content;
@@ -31,7 +32,7 @@ export function shortName(content: Content, tile: Tile): string | null {
 }
 
 /** What a tile shows: the cloud's short name large and the concept small, or the concept alone. */
-export function tileFace(tile: Tile, _mode: Mode, content: Content): { big: string; small: string | null } {
+export function tileFace(tile: Tile, content: Content): { big: string; small: string | null } {
   const label = conceptOf(content, tile.concept)?.tile ?? tile.concept;
   const name = shortName(content, tile);
   return name === null ? { big: label, small: null } : { big: name, small: label };
@@ -88,7 +89,7 @@ export function feedback(d: Decision, ctx: TextContext): string {
     }
     case 'wrong-cloud': {
       const which = d.tile.from === null ? 'another cloud' : `${CLOUD_LABEL[d.tile.from]}’s`;
-      const line = `${shortName(ctx.content, d.tile) ?? name} is ${which}. This is an ${MODE_NAME[ctx.mode]} round.`;
+      const line = `${shortName(ctx.content, d.tile) ?? name} is ${which}. This is ${/^[AEIOU]/.test(MODE_NAME[ctx.mode]) ? 'an' : 'a'} ${MODE_NAME[ctx.mode]} round.`;
       return left ? `Good call: ${line}` : line;
     }
     case 'already':
@@ -111,8 +112,8 @@ export function rightAnswer(d: Decision, content: Content): string {
  * short name, or the concept where there is none. The text equivalent of the diagram's arrows, in the order the
  * diagram reads: from Users, then from Edge, Services, Data and Async.
  */
-export function arrowLines(content: Content, scenario: ScenarioContent, mode: Mode, placed: readonly Placement[]): string[] {
-  const names = new Map([[USERS, 'Users'], ...placed.map((p): [string, string] => [p.tile.concept, tileFace(p.tile, mode, content).big])]);
+export function arrowLines(content: Content, scenario: ScenarioContent, placed: readonly Placement[]): string[] {
+  const names = new Map([[USERS, 'Users'], ...placed.map((p): [string, string] => [p.tile.concept, tileFace(p.tile, content).big])]);
   const rank = (id: string) => (id === USERS ? -1 : LANES.indexOf(laneOf(content, id)));
   return visibleArrows(
     scenario,

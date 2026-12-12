@@ -1,6 +1,6 @@
 import { USERS, type Content, type ScenarioContent } from '../content/model';
 import { placedConcepts, type GameState } from '../engine/game';
-import { LANES, type Lane, type Mode, type Tile } from '../engine/types';
+import { LANES, type Lane, type Tile } from '../engine/types';
 import { arrowKey, routeArrows, visibleArrows, type Rect } from './arrows';
 import { h, svg } from './dom';
 import { icon } from './icons';
@@ -13,8 +13,8 @@ export interface BoardHandlers {
 }
 
 /** A part drawn like a box on an architecture diagram: a button in the tray, a box on the board or in the gallery. */
-export function partEl(tile: Tile, mode: Mode, content: Content, state: 'tray' | 'placed' | 'gallery'): HTMLElement {
-  const face = tileFace(tile, mode, content);
+export function partEl(tile: Tile, content: Content, state: 'tray' | 'placed' | 'gallery'): HTMLElement {
+  const face = tileFace(tile, content);
   const body = [h('span', { class: 'big' }, face.big), face.small === null ? null : h('span', { class: 'small' }, face.small)];
   if (state === 'tray') {
     return h('button', { class: 'part', type: 'button', 'data-uid': tile.uid, 'aria-pressed': 'false' }, ...body);
@@ -24,8 +24,8 @@ export function partEl(tile: Tile, mode: Mode, content: Content, state: 'tray' |
   return h('span', { class: `part part-placed zone-${laneOf(content, tile.concept)}`, 'data-concept': tile.concept }, ...body);
 }
 
-function faceText(tile: Tile, mode: Mode, content: Content): string {
-  const face = tileFace(tile, mode, content);
+function faceText(tile: Tile, content: Content): string {
+  const face = tileFace(tile, content);
   return face.small === null ? face.big : `${face.big}, ${face.small}`;
 }
 
@@ -75,7 +75,6 @@ export class DesignBoard {
   constructor(
     private readonly content: Content,
     private readonly scenario: ScenarioContent,
-    private readonly mode: Mode,
     private readonly handlers: BoardHandlers | null,
   ) {
     this.users = h('div', { class: 'users', 'data-concept': USERS }, 'Users');
@@ -137,7 +136,7 @@ export class DesignBoard {
     // Within a wave parts only leave the tray, so appending new ones keeps the order without moving the focused one.
     for (const tile of state.tray) {
       if (this.trayParts.has(tile.uid) || !this.tray) continue;
-      const el = partEl(tile, this.mode, this.content, 'tray') as HTMLButtonElement;
+      const el = partEl(tile, this.content, 'tray') as HTMLButtonElement;
       this.listen(el, tile);
       this.trayParts.set(tile.uid, el);
       this.tray.append(el);
@@ -145,7 +144,7 @@ export class DesignBoard {
 
     for (const p of state.placed) {
       if (this.placedParts.has(p.tile.concept)) continue;
-      const el = partEl(p.tile, this.mode, this.content, 'placed');
+      const el = partEl(p.tile, this.content, 'placed');
       this.placedParts.set(p.tile.concept, el);
       this.zoneParts.get(p.zone)!.append(el);
     }
@@ -212,7 +211,7 @@ export class DesignBoard {
       return;
     }
     this.setHeld(tile.uid);
-    this.handlers?.announce(`Picked up ${faceText(tile, this.mode, this.content)}. Choose a zone.`);
+    this.handlers?.announce(`Picked up ${faceText(tile, this.content)}. Choose a zone.`);
     if (byKeyboard) this.zones[0].focus();
   }
 

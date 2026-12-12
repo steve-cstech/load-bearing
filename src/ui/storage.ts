@@ -12,7 +12,12 @@ export interface Streak {
   count: number;
 }
 
-const KEY = { cloud: 'lb.cloud', streak: 'lb.streak', best: (scenario: string, mode: Mode) => `lb2.best.${scenario}.${mode}` };
+// Untimed rounds can't run out of time, so their bests are kept apart from timed ones.
+const KEY = {
+  cloud: 'lb.cloud',
+  streak: 'lb.streak',
+  best: (r: RoundSetup) => `lb2.best.${r.scenario}.${r.mode}${r.timed ? '' : '.untimed'}`,
+};
 
 /** Storage can be blocked (private browsing, settings); the game carries on without it. */
 function read(store: Store, key: string): string | null {
@@ -65,7 +70,7 @@ export function recordResult(
   round: RoundSetup,
   score: number,
 ): { best: number; newBest: boolean; streak: number | null } {
-  const key = KEY.best(round.scenario, round.mode);
+  const key = KEY.best(round);
   const old = Number(read(store, key) ?? 'NaN');
   const newBest = !Number.isFinite(old) || score > old;
   const best = newBest ? score : old;

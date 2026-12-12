@@ -39,16 +39,19 @@ export function linkVerdict(requested: string, final: string, status: number): V
   return normalise(requested) === normalise(final) ? 'ok' : 'redirected';
 }
 
+const NAMED_ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"' };
+
+/** The page's <title>, with entities decoded in one pass so double-encoded text stays encoded once. */
 export function pageTitle(html: string): string {
   const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
   if (!match) return '';
   return match[1]
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&(nbsp|amp|lt|gt|quot|#\d+|#x[\da-f]+);/gi, (entity, name: string) => {
+      const n = name.toLowerCase();
+      if (n.startsWith('#x')) return String.fromCodePoint(parseInt(n.slice(2), 16));
+      if (n.startsWith('#')) return String.fromCodePoint(Number(n.slice(1)));
+      return NAMED_ENTITIES[n] ?? entity;
+    })
     .replace(/\s+/g, ' ')
     .trim();
 }

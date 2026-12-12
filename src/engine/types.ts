@@ -8,6 +8,7 @@ export const CLOUDS: readonly Cloud[] = ['aws', 'azure', 'gcp'];
 
 /** A cloud, or 'any' for generic concepts only. */
 export type Mode = Cloud | 'any';
+export const MODES: readonly Mode[] = [...CLOUDS, 'any'];
 
 export interface ConceptInfo {
   lane: Lane;

@@ -9,7 +9,7 @@ import { DesignBoard } from './ui/board';
 import { h } from './ui/dom';
 import { ownsKey, roundKey } from './ui/input';
 import { dailyRound, roundFromParams, type RoundSetup } from './ui/round';
-import { debrief, designPanel, gallery, hud, interviewerCard, pauseCard, startScreen } from './ui/screens';
+import { debrief, designPanel, gallery, hud, interviewerCard, pauseCard, startScreen, type PracticePick } from './ui/screens';
 import { shareOrCopy } from './ui/share';
 import { loadCloud, loadStreak, nextStreak, recordResult, saveCloud, type Store } from './ui/storage';
 import { feedback, placedText } from './ui/text';
@@ -70,6 +70,9 @@ function scenarioById(id: string): ScenarioContent {
   return content.scenarios.find((s) => s.id === id)!;
 }
 
+/** The Practice panel's last picks, so a cloud change doesn't reset them. */
+let practicePick: PracticePick = { scenario: scenarioIds[0], timed: true };
+
 function showStart(): void {
   stopRound?.();
   document.title = 'Load Bearing';
@@ -84,14 +87,19 @@ function showStart(): void {
       mode,
       daily,
       streak: alive,
-      onMode(m) {
+      practice: practicePick,
+      onMode(m, pick) {
         mode = m;
+        practicePick = pick;
         saveCloud(store, m);
         showStart();
         (app.querySelector('.cloud[aria-pressed="true"]') as HTMLElement | null)?.focus();
       },
       onDaily: () => play(dailyRound(utcDate(new Date()), mode, scenarioIds)),
-      onPractice: (scenario, timed) => play({ kind: 'practice', scenario, mode, seed: randomSeed(), timed }),
+      onPractice(scenario, timed) {
+        practicePick = { scenario, timed };
+        play({ kind: 'practice', scenario, mode, seed: randomSeed(), timed });
+      },
     }),
   );
 }
@@ -115,9 +123,9 @@ function play(setup: RoundSetup): void {
 
   const ctx = { content, scenario, mode: setup.mode };
   const top = hud();
-  const design = designPanel(content, scenario, setup.mode);
+  const design = designPanel(content, scenario);
   const message = h('p', { class: 'feedback', 'aria-hidden': 'true' }, 'Put each part the design needs in its zone. Leave the rest in the tray.');
-  const board = new DesignBoard(content, scenario, setup.mode, {
+  const board = new DesignBoard(content, scenario, {
     place: (uid, zone) => dispatch({ type: 'place', uid, zone }),
     announce,
   });
@@ -266,6 +274,7 @@ function play(setup: RoundSetup): void {
           async onShare() {
             const how = await shareOrCopy(text, navigator, touch);
             if (how === 'shared') return 'Shared.';
+            if (how === 'cancelled') return '';
             return how === 'copied' ? 'Copied to the clipboard.' : 'Couldn’t share or copy: select the text below instead.';
           },
           onAgain: () => play({ kind: 'practice', scenario: setup.scenario, mode: setup.mode, seed: randomSeed(), timed: setup.timed }),
