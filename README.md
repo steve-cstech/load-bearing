@@ -81,9 +81,15 @@ Where a cloud has no managed service, as with an ID generator, the game says so 
   the limits, and `?gallery` shows every part in every mode, which is checked from 320 to 480 px wide.
 - **Nothing leaves the browser.** It's a static page on GitHub Pages: no backend, accounts, cookies or analytics.
   The chosen cloud, best scores and the daily streak are kept in `localStorage`.
+- **The end-to-end tests play the built site.** `npm run test:e2e` serves `dist/` and plays it in Chromium through
+  Playwright, with the engine running alongside on the same seed, so after every move the page's tray, score, arrows
+  and debrief must match the engine. They cover every scenario in every cloud mode; dragging, tapping, the keyboard
+  and touch; each kind of wrong part; the clock, on Playwright's fake clock; the daily round and its streak; the
+  address options; blocked storage; sharing; and phone widths.
 
-146 tests across the engine, content, UI logic and link checker. CI runs lint, typecheck, tests and the build on
-every push. The Pages workflow deploys from `main`, and runs the tests again before it builds.
+146 unit tests across the engine, content, UI logic and link checker, and 68 end-to-end tests. CI runs lint,
+typecheck, the unit tests, the build and the end-to-end tests on every push. The Pages workflow deploys from
+`main`, and runs the unit tests again before it builds.
 
 ## Adding a scenario
 

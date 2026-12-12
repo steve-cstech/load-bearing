@@ -13,6 +13,7 @@
   },
   "include": [
     "scripts",
+    "e2e",
     "test/check-links.test.ts",
     "test/validate-content.test.ts",
     "vite.config.ts",
